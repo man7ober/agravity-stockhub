@@ -1,11 +1,27 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { ShoppingCart, Search, Plus, Filter } from 'lucide-react';
 import { OrderFormDialog } from '@/components/orders/OrderFormDialog';
 import { OrderDetailsDialog } from '@/components/orders/OrderDetailsDialog';
 import { formatCurrency } from '@/lib/utils';
+import { apiFetch } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/hooks';
+
+const ORDER_STATUS_STYLES: Record<string, string> = {
+  Processing: 'bg-blue-50 text-blue-700 border border-blue-200',
+  Delivered: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  Cancelled: 'bg-red-50 text-red-700 border border-red-200',
+};
+
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <span className={`px-3 py-1 rounded-md text-sm font-medium ${ORDER_STATUS_STYLES[status] || 'bg-stone-100 text-stone-700 border border-stone-200'}`}>
+      {status}
+    </span>
+  );
+}
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -21,50 +37,45 @@ export default function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
-  const fetchOrders = async () => {
+  const debouncedSearch = useDebouncedValue(search, 300);
+
+  const fetchOrders = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const queryParams = new URLSearchParams({ page: page.toString() });
-      if (search) queryParams.append('search', search);
+      if (debouncedSearch) queryParams.append('search', debouncedSearch);
       if (filterStatus) queryParams.append('status', filterStatus);
-      
-      const res = await fetch(`http://localhost:5000/api/v1/orders?${queryParams.toString()}`, {
-        credentials: 'include'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(data.orders);
-        setTotalPages(data.totalPages);
+
+      const data = await apiFetch<{ orders: any[]; totalPages: number }>(
+        `/orders?${queryParams.toString()}`,
+        { signal }
+      );
+      setOrders(data.orders);
+      setTotalPages(data.totalPages);
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') {
+        console.error('Failed to fetch orders:', error);
       }
-    } catch (error) {
-      console.error('Failed to fetch orders:', error);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [page, debouncedSearch, filterStatus]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchOrders();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [page, search, filterStatus]);
+    const controller = new AbortController();
+    fetchOrders(controller.signal);
+    return () => controller.abort();
+  }, [fetchOrders]);
 
   const handleSaveOrder = async (data: any) => {
     const isEdit = !!editingOrder;
-    const url = isEdit ? `http://localhost:5000/api/v1/orders/${editingOrder._id}` : `http://localhost:5000/api/v1/orders`;
-    const res = await fetch(url, {
+    const path = isEdit ? `/orders/${editingOrder._id}` : '/orders';
+    await apiFetch(path, {
       method: isEdit ? 'PUT' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
       body: JSON.stringify(data),
     });
-
-    if (!res.ok) {
-      const errorData = await res.json();
-      throw new Error(errorData.message || 'Error saving order');
-    }
-
     fetchOrders();
   };
 
@@ -77,39 +88,18 @@ export default function OrdersPage() {
     const { id, newStatus } = confirmConfig;
     setConfirmConfig(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/orders/${id}/status`, {
+      await apiFetch(`/orders/${id}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ status: newStatus }),
       });
-      
-      if (!res.ok) {
-        const err = await res.json();
-        alert(`Error: ${err.message}`);
-        return;
-      }
-      
+
       if (selectedOrder && selectedOrder._id === id) {
         setSelectedOrder((prev: any) => prev ? { ...prev, status: newStatus } : null);
       }
       fetchOrders();
-    } catch (error) {
-      console.error('Failed to update status', error);
+    } catch (error: any) {
+      alert(`Error: ${error?.message || 'Failed to update status'}`);
     }
-  };
-
-  const StatusBadge = ({ status }: { status: string }) => {
-    const styles: Record<string, string> = {
-      Processing: 'bg-blue-50 text-blue-700 border border-blue-200',
-      Delivered: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-      Cancelled: 'bg-red-50 text-red-700 border border-red-200',
-    };
-    return (
-      <span className={`px-3 py-1 rounded-md text-sm font-medium ${styles[status] || 'bg-stone-100 text-stone-700 border border-stone-200'}`}>
-        {status}
-      </span>
-    );
   };
 
   return (

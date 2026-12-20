@@ -12,6 +12,7 @@ import {
   LogOut
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { apiFetch } from '@/lib/api';
 
 const navItems = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -21,37 +22,42 @@ const navItems = [
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
+    let controller: AbortController | null = null;
+
     const fetchUser = () => {
-      fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' })
-        .then(res => res.json())
-        .then(data => {
+      controller?.abort();
+      controller = new AbortController();
+      apiFetch<any>('/auth/me', { signal: controller.signal })
+        .then((data) => {
           if (data && data._id) {
             setUser(data);
           }
         })
-        .catch(console.error);
+        .catch((err) => {
+          if (err?.name !== 'AbortError') {
+            console.error(err);
+          }
+        });
     };
 
     fetchUser();
-    
+
     window.addEventListener('profileUpdated', fetchUser);
-    return () => window.removeEventListener('profileUpdated', fetchUser);
+    return () => {
+      controller?.abort();
+      window.removeEventListener('profileUpdated', fetchUser);
+    };
   }, []);
 
   const handleLogout = async () => {
     try {
-      await fetch(`${API_BASE_URL}/auth/logout`, { 
-        method: 'POST',
-        credentials: 'include'
-      });
+      await apiFetch('/auth/logout', { method: 'POST' });
       document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
       localStorage.removeItem('token');
       window.location.href = '/login';

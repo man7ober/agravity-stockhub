@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { 
   Package, 
@@ -22,6 +22,7 @@ import {
   Tooltip as RechartsTooltip, 
   ResponsiveContainer 
 } from 'recharts';
+import { apiFetch } from '@/lib/api';
 
 const StatusBadge = ({ status }: { status: string }) => {
   const styles: Record<string, string> = {
@@ -45,77 +46,85 @@ export default function Dashboard() {
 
   useEffect(() => {
     setToday(new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
-    
+
+    let activeController: AbortController | null = null;
+
     const fetchDashboard = async (showLoading = true) => {
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+
       if (showLoading) setLoading(true);
       try {
-        const res = await fetch(`http://localhost:5000/api/v1/dashboard?t=${Date.now()}`, { credentials: 'include' });
-        if (res.ok) {
-          const json = await res.json();
-          setData(json);
+        const json = await apiFetch('/dashboard', {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        setData(json);
+      } catch (e: any) {
+        if (e?.name !== 'AbortError') {
+          console.error(e);
         }
-      } catch (e) {
-        console.error(e);
       } finally {
-        if (showLoading) setLoading(false);
+        if (showLoading && !controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
-    
-    // Initial fetch
+
     fetchDashboard(true);
-    
-    // Setup polling for live updates every 5 seconds
+
+    // Poll every 5s only while the browser tab is visible
     const intervalId = setInterval(() => {
-      fetchDashboard(false);
+      if (document.visibilityState === 'visible') {
+        fetchDashboard(false);
+      }
     }, 5000);
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchDashboard(false);
+      }
+    };
     const handleProfileUpdate = () => fetchDashboard(false);
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('profileUpdated', handleProfileUpdate);
-    
+
     return () => {
+      activeController?.abort();
       clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('profileUpdated', handleProfileUpdate);
     };
   }, []);
 
-  const kpiData = [
+  const kpiData = useMemo(() => [
     { 
       title: 'Total Stock', 
       value: data?.kpiData?.totalStock || 0, 
-      change: '+ 8%', 
-      isPositive: true, 
       icon: Package,
       color: '#D97757',
-      chart: [40, 50, 45, 60, 70, 80]
     },
     { 
       title: 'Total Orders', 
       value: data?.kpiData?.totalOrders ?? 0, 
-      change: '+ 12%', 
-      isPositive: true, 
       icon: ShoppingCart, 
       color: '#10b981',
-      chart: [30, 40, 45, 55, 65, 75]
     },
     { 
       title: 'Active Shipments', 
       value: data?.kpiData?.activeShipments || 0, 
-      change: '+ 20%', 
-      isPositive: true, 
       icon: Truck,
       color: '#f59e0b',
-      chart: [10, 15, 12, 18, 22, 25]
     },
     { 
       title: 'Low Stock Items', 
       value: data?.kpiData?.lowStockItems || 0, 
-      change: '- 6%', 
-      isPositive: false, 
       icon: AlertTriangle,
       color: '#ef4444',
-      chart: [35, 34, 34, 33, 32, 32]
     },
-  ];
+  ], [data?.kpiData]);
 
   const getActionText = (type: string, quantity: number) => {
     switch (type) {
@@ -139,7 +148,7 @@ export default function Dashboard() {
     }
   };
 
-  const recentActivity = (data?.recentActivity || [])
+  const recentActivity = useMemo(() => (data?.recentActivity || [])
     .filter((act: any) => ['IN', 'OUT'].includes(act.type) && (act.inventoryItemId?.name || act.itemName))
     .map((act: any) => {
       const name = act.inventoryItemId?.name || act.itemName;
@@ -156,18 +165,18 @@ export default function Dashboard() {
         color: isIn ? 'text-emerald-700' : 'text-blue-700',
         bg: isIn ? 'bg-emerald-50 border border-emerald-200' : 'bg-blue-50 border border-blue-200'
       };
-    });
+    }), [data?.recentActivity]);
 
   const orderTrends = data?.orderTrends || [];
   const mostPurchasedItems = data?.mostPurchasedItems || [];
 
-  const lowStockItems = (data?.lowStockItems || []).map((item: any) => ({
+  const lowStockItems = useMemo(() => (data?.lowStockItems || []).map((item: any) => ({
     product: item.name,
     sku: item.SKU,
     stock: item.quantity,
     threshold: item.reorderThreshold,
     status: item.quantity <= 0 ? 'Critical' : 'Low'
-  }));
+  })), [data?.lowStockItems]);
 
   if (loading) {
     return <div className="text-foreground">Loading dashboard...</div>;

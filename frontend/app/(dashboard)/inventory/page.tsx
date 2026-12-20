@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Package, Search, Plus, Filter, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import { InventoryFormDialog } from '@/components/inventory/InventoryFormDialog';
 import { formatCurrency, INVENTORY_CATEGORIES } from '@/lib/utils';
+import { apiFetch } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/hooks';
 
 export default function InventoryPage() {
   const [items, setItems] = useState<any[]>([]);
@@ -17,54 +19,44 @@ export default function InventoryPage() {
   const [editingItem, setEditingItem] = useState<any>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const fetchItems = async () => {
+  const debouncedSearch = useDebouncedValue(search, 300);
+
+  const fetchItems = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const queryParams = new URLSearchParams({ page: page.toString() });
-      if (search) queryParams.append('search', search);
+      if (debouncedSearch) queryParams.append('search', debouncedSearch);
       if (filterCategory) queryParams.append('category', filterCategory);
-      
-      const res = await fetch(`http://localhost:5000/api/v1/inventory?${queryParams.toString()}`, {
-        credentials: 'include'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setItems(data.items);
-        setTotalPages(data.totalPages);
+
+      const data = await apiFetch<{ items: any[]; totalPages: number }>(
+        `/inventory?${queryParams.toString()}`,
+        { signal }
+      );
+      setItems(data.items);
+      setTotalPages(data.totalPages);
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') {
+        console.error('Failed to fetch inventory:', error);
       }
-    } catch (error) {
-      console.error('Failed to fetch inventory:', error);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [page, debouncedSearch, filterCategory]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchItems();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [page, search, filterCategory]);
+    const controller = new AbortController();
+    fetchItems(controller.signal);
+    return () => controller.abort();
+  }, [fetchItems]);
 
   const handleSave = async (data: any) => {
-    const url = editingItem 
-      ? `http://localhost:5000/api/v1/inventory/${editingItem._id}`
-      : `http://localhost:5000/api/v1/inventory`;
-    
-    const method = editingItem ? 'PUT' : 'POST';
-
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
+    const path = editingItem ? `/inventory/${editingItem._id}` : '/inventory';
+    await apiFetch(path, {
+      method: editingItem ? 'PUT' : 'POST',
       body: JSON.stringify(data),
     });
-
-    if (!res.ok) {
-      const errorData = await res.json();
-      throw new Error(errorData.message || 'Error saving item');
-    }
-
     fetchItems();
   };
 
@@ -75,13 +67,8 @@ export default function InventoryPage() {
   const confirmDelete = async () => {
     if (!confirmDeleteId) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/inventory/${confirmDeleteId}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
-      if (res.ok) {
-        fetchItems();
-      }
+      await apiFetch(`/inventory/${confirmDeleteId}`, { method: 'DELETE' });
+      fetchItems();
     } catch (error) {
       console.error('Failed to delete item', error);
     } finally {

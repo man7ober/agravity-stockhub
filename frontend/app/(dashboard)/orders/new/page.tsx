@@ -21,6 +21,7 @@ import { validateEmail, validatePhoneNumber } from '@/lib/validation';
 import { formatCurrency } from '@/lib/utils';
 import { SearchableProductSelect } from '@/components/orders/SearchableProductSelect';
 import { INDIAN_STATES, getCitiesForState } from '@/lib/india-locations';
+import { apiFetch } from '@/lib/api';
 
 interface OrderItem {
   inventoryItemId: string;
@@ -63,17 +64,20 @@ export default function CreateOrderPage() {
 
   // Fetch available inventory items
   useEffect(() => {
-    fetch('http://localhost:5000/api/v1/inventory?limit=100', { credentials: 'include' })
-      .then((res) => res.json())
+    const controller = new AbortController();
+    apiFetch<{ items?: any[] }>('/inventory?limit=100', { signal: controller.signal })
       .then((data) => {
         setInventory(data.items || []);
         setLoadingInventory(false);
       })
       .catch((err) => {
-        console.error('Failed to load inventory', err);
-        setError('Failed to load inventory items. Please refresh the page.');
-        setLoadingInventory(false);
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to load inventory', err);
+          setError('Failed to load inventory items. Please refresh the page.');
+          setLoadingInventory(false);
+        }
       });
+    return () => controller.abort();
   }, []);
 
   const handleEmailChange = (val: string) => {

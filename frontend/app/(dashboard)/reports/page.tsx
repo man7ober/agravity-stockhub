@@ -7,29 +7,27 @@ import {
 } from 'recharts';
 import { Download, AlertTriangle, TrendingUp, Package, Truck } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+import { apiFetch } from '@/lib/api';
 
 export default function ReportsPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/reports/summary`, { credentials: 'include' })
-      .then(async res => {
-        const d = await res.json();
-        if (!res.ok) throw new Error(d.message || 'Failed to fetch report data');
-        return d;
-      })
-      .then(d => {
+    const controller = new AbortController();
+    apiFetch('/reports/summary', { signal: controller.signal })
+      .then((d) => {
         setData(d);
         setLoading(false);
       })
-      .catch(err => {
-        console.error('Failed to fetch report data', err);
-        setData({ message: err.message });
-        setLoading(false);
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to fetch report data', err);
+          setData({ message: err.message });
+          setLoading(false);
+        }
       });
+    return () => controller.abort();
   }, []);
 
   const exportLowStockCSV = () => {

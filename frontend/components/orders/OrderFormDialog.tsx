@@ -6,6 +6,7 @@ import { validateEmail, validatePhoneNumber } from '@/lib/validation';
 import { SearchableProductSelect } from './SearchableProductSelect';
 import { INDIAN_STATES, getCitiesForState } from '@/lib/india-locations';
 import { formatCurrency } from '@/lib/utils';
+import { apiFetch } from '@/lib/api';
 
 interface OrderFormDialogProps {
   isOpen: boolean;
@@ -85,10 +86,15 @@ export function OrderFormDialog({ isOpen, onClose, onSave, order }: OrderFormDia
       setError('');
 
       // Fetch available inventory items to populate the dropdown
-      fetch('http://localhost:5000/api/v1/inventory?limit=100', { credentials: 'include' })
-        .then(res => res.json())
-        .then(data => setInventory(data.items || []))
-        .catch(() => setError('Failed to load inventory for selection'));
+      const controller = new AbortController();
+      apiFetch<{ items?: any[] }>('/inventory?limit=100', { signal: controller.signal })
+        .then((data) => setInventory(data.items || []))
+        .catch((err) => {
+          if (err?.name !== 'AbortError') {
+            setError('Failed to load inventory for selection');
+          }
+        });
+      return () => controller.abort();
     }
   }, [isOpen, order]);
 

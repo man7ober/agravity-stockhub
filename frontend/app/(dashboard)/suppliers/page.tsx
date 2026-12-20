@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Users, Search, Plus, Mail, Phone, Edit, Trash2, Package } from 'lucide-react';
 import { SupplierFormDialog } from '@/components/suppliers/SupplierFormDialog';
 import { SupplierProductsDialog } from '@/components/suppliers/SupplierProductsDialog';
+import { apiFetch } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/hooks';
 
 export default function SuppliersPage() {
   const [suppliers, setSuppliers] = useState<any[]>([]);
@@ -20,47 +22,43 @@ export default function SuppliersPage() {
   const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
   const [selectedSupplierName, setSelectedSupplierName] = useState('');
 
-  const fetchSuppliers = async () => {
+  const debouncedSearch = useDebouncedValue(search, 300);
+
+  const fetchSuppliers = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/suppliers?page=${page}&search=${search}`, {
-        credentials: 'include'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setSuppliers(data.suppliers);
-        setTotalPages(data.totalPages);
+      const queryParams = new URLSearchParams({ page: page.toString() });
+      if (debouncedSearch) queryParams.append('search', debouncedSearch);
+
+      const data = await apiFetch<{ suppliers: any[]; totalPages: number }>(
+        `/suppliers?${queryParams.toString()}`,
+        { signal }
+      );
+      setSuppliers(data.suppliers);
+      setTotalPages(data.totalPages);
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') {
+        console.error('Failed to fetch suppliers:', error);
       }
-    } catch (error) {
-      console.error('Failed to fetch suppliers:', error);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [page, debouncedSearch]);
 
   useEffect(() => {
-    fetchSuppliers();
-  }, [page, search]);
+    const controller = new AbortController();
+    fetchSuppliers(controller.signal);
+    return () => controller.abort();
+  }, [fetchSuppliers]);
 
   const handleSave = async (data: any) => {
-    const url = editingSupplier 
-      ? `http://localhost:5000/api/v1/suppliers/${editingSupplier._id}`
-      : `http://localhost:5000/api/v1/suppliers`;
-    
-    const method = editingSupplier ? 'PUT' : 'POST';
-
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
+    const path = editingSupplier ? `/suppliers/${editingSupplier._id}` : '/suppliers';
+    await apiFetch(path, {
+      method: editingSupplier ? 'PUT' : 'POST',
       body: JSON.stringify(data),
     });
-
-    if (!res.ok) {
-      const errorData = await res.json();
-      throw new Error(errorData.message || 'Error saving supplier');
-    }
-
     fetchSuppliers();
   };
 
@@ -71,13 +69,8 @@ export default function SuppliersPage() {
   const confirmDelete = async () => {
     if (!confirmDeleteId) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/suppliers/${confirmDeleteId}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
-      if (res.ok) {
-        fetchSuppliers();
-      }
+      await apiFetch(`/suppliers/${confirmDeleteId}`, { method: 'DELETE' });
+      fetchSuppliers();
     } catch (error) {
       console.error('Failed to delete supplier', error);
     } finally {

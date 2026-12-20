@@ -1,10 +1,28 @@
 "use client";
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Truck, Search, Plus, Filter, Navigation, CheckCircle, Clock } from 'lucide-react';
 import { ShipmentFormDialog } from '@/components/shipments/ShipmentFormDialog';
 import { ShipmentDetailsDialog } from '@/components/shipments/ShipmentDetailsDialog';
+import { apiFetch } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/hooks';
+
+const SHIPMENT_STATUS_STYLES: Record<string, string> = {
+  'Preparing': 'bg-blue-50 text-blue-700 border border-blue-200',
+  'In Transit': 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  'Delivered': 'bg-stone-100 text-stone-700 border border-stone-200',
+  'Cancelled': 'bg-red-50 text-red-700 border border-red-200',
+};
+
+function StatusBadge({ status }: { status: string }) {
+  const displayStatus = (status === 'Delayed' || status === 'delayed' || status === 'in-delayed') ? 'In Transit' : status;
+  return (
+    <span className={`px-3 py-1 rounded-md text-sm font-medium ${SHIPMENT_STATUS_STYLES[displayStatus] || 'bg-stone-100 text-stone-700 border border-stone-200'}`}>
+      {displayStatus}
+    </span>
+  );
+}
 
 function ShipmentsContent() {
   const searchParams = useSearchParams();
@@ -23,89 +41,69 @@ function ShipmentsContent() {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [confirmConfig, setConfirmConfig] = useState<{isOpen: boolean; id: string; newStatus: string} | null>(null);
 
-  const fetchShipments = async () => {
+  const debouncedSearch = useDebouncedValue(search, 300);
+
+  const fetchShipments = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
       const queryParams = new URLSearchParams({ page: page.toString() });
-      if (search) queryParams.append('search', search);
+      if (debouncedSearch) queryParams.append('search', debouncedSearch);
       if (filterStatus) queryParams.append('status', filterStatus);
 
-      const res = await fetch(`http://localhost:5000/api/v1/shipments?${queryParams.toString()}`, {
-        credentials: 'include'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setShipments(data.shipments);
-        setTotalPages(data.totalPages);
+      const data = await apiFetch<{ shipments: any[]; totalPages: number }>(
+        `/shipments?${queryParams.toString()}`,
+        { signal }
+      );
+      setShipments(data.shipments);
+      setTotalPages(data.totalPages);
+    } catch (error: any) {
+      if (error?.name !== 'AbortError') {
+        console.error('Failed to fetch shipments:', error);
       }
-    } catch (error) {
-      console.error('Failed to fetch shipments:', error);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [page, debouncedSearch, filterStatus]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchShipments();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [page, search, filterStatus]);
+    const controller = new AbortController();
+    fetchShipments(controller.signal);
+    return () => controller.abort();
+  }, [fetchShipments]);
 
   // Handle opening specific shipment when navigated with ?orderId= or ?id=
   useEffect(() => {
-    if (orderId) {
-      const loadShipmentByOrder = async () => {
-        try {
-          const res = await fetch(`http://localhost:5000/api/v1/shipments/by-order/${orderId}`, {
-            credentials: 'include'
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data && data._id) {
-              setSelectedShipment(data);
-              setIsDetailsOpen(true);
-            }
-          }
-        } catch (err) {
-          console.error('Failed to load shipment for order:', err);
+    const targetPath = orderId
+      ? `/shipments/by-order/${orderId}`
+      : shipmentId
+        ? `/shipments/${shipmentId}`
+        : null;
+    if (!targetPath) return;
+
+    const controller = new AbortController();
+    apiFetch<any>(targetPath, { signal: controller.signal })
+      .then((data) => {
+        if (data && data._id) {
+          setSelectedShipment(data);
+          setIsDetailsOpen(true);
         }
-      };
-      loadShipmentByOrder();
-    } else if (shipmentId) {
-      const loadShipmentById = async () => {
-        try {
-          const res = await fetch(`http://localhost:5000/api/v1/shipments/${shipmentId}`, {
-            credentials: 'include'
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data && data._id) {
-              setSelectedShipment(data);
-              setIsDetailsOpen(true);
-            }
-          }
-        } catch (err) {
-          console.error('Failed to load shipment by id:', err);
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to load shipment:', err);
         }
-      };
-      loadShipmentById();
-    }
+      });
+
+    return () => controller.abort();
   }, [orderId, shipmentId]);
 
   const handleSaveShipment = async (data: any) => {
-    const res = await fetch(`http://localhost:5000/api/v1/shipments`, {
+    await apiFetch('/shipments', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
       body: JSON.stringify(data),
     });
-
-    if (!res.ok) {
-      const errorData = await res.json();
-      throw new Error(errorData.message || 'Error saving shipment');
-    }
-
     fetchShipments();
   };
 
@@ -118,19 +116,11 @@ function ShipmentsContent() {
     const { id, newStatus } = confirmConfig;
     setConfirmConfig(null);
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/shipments/${id}/status`, {
+      await apiFetch(`/shipments/${id}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ status: newStatus }),
       });
-      
-      if (!res.ok) {
-        const err = await res.json();
-        console.error(`Error: ${err.message}`);
-        return;
-      }
-      
+
       if (selectedShipment && selectedShipment._id === id) {
         setSelectedShipment((prev: any) => prev ? { ...prev, status: newStatus } : null);
       }
@@ -138,21 +128,6 @@ function ShipmentsContent() {
     } catch (error) {
       console.error('Failed to update status', error);
     }
-  };
-
-  const StatusBadge = ({ status }: { status: string }) => {
-    const displayStatus = (status === 'Delayed' || status === 'delayed' || status === 'in-delayed') ? 'In Transit' : status;
-    const styles: Record<string, string> = {
-      'Preparing': 'bg-blue-50 text-blue-700 border border-blue-200',
-      'In Transit': 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-      'Delivered': 'bg-stone-100 text-stone-700 border border-stone-200',
-      'Cancelled': 'bg-red-50 text-red-700 border border-red-200',
-    };
-    return (
-      <span className={`px-3 py-1 rounded-md text-sm font-medium ${styles[displayStatus] || 'bg-stone-100 text-stone-700 border border-stone-200'}`}>
-        {displayStatus}
-      </span>
-    );
   };
 
   return (
