@@ -30,6 +30,10 @@ const inventoryItemSchema = new Schema<IInventoryItem>({
   timestamps: true
 });
 
+inventoryItemSchema.index({ category: 1, createdAt: -1 });
+inventoryItemSchema.index({ supplierId: 1 });
+inventoryItemSchema.index({ createdAt: -1 });
+
 export const InventoryItem: Model<IInventoryItem> = (mongoose.models && mongoose.models.InventoryItem)
   ? (mongoose.models.InventoryItem as Model<IInventoryItem>)
   : model<IInventoryItem>('InventoryItem', inventoryItemSchema);

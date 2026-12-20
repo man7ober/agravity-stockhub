@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { User } from './user.model';
+import { User, IUser } from './user.model';
 import { signToken } from '../../utils/jwt';
 import { AuthRequest } from '../../middleware/auth.middleware';
+import { escapeRegex } from '../../utils/query';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -17,25 +18,59 @@ const signupSchema = z.object({
   role: z.enum(['admin', 'manager', 'viewer']).optional().default('manager'),
 });
 
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+function formatUserResponse(user: Pick<IUser, '_id' | 'name' | 'email' | 'role'>) {
+  const parts = user.name.split(' ');
+  return {
+    _id: user._id,
+    name: user.name,
+    firstName: parts[0] || '',
+    lastName: parts.slice(1).join(' ') || '',
+    email: user.email,
+    role: user.role,
+  };
+}
+
+function setAuthCookie(res: Response, token: string): void {
+  const isSecure =
+    process.env.COOKIE_SECURE === 'true' ||
+    (process.env.FRONTEND_URL?.startsWith('https://') ?? false);
+
+  res.cookie('token', token, {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: 'lax',
+    maxAge: ONE_DAY_MS,
+  });
+}
+
+async function findUserByEmail(normalizedEmail: string): Promise<IUser | null> {
+  const exactMatch = await User.findOne({ email: normalizedEmail });
+  if (exactMatch) return exactMatch;
+
+  return User.findOne({
+    email: { $regex: new RegExp(`^${escapeRegex(normalizedEmail)}$`, 'i') },
+  });
+}
+
 export const signup = async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, email, password, role } = signupSchema.parse(req.body);
     const normalizedEmail = email.trim().toLowerCase();
 
-    const existingUser = await User.findOne({
-      email: { $regex: new RegExp(`^${normalizedEmail}$`, 'i') }
-    });
+    const [existingUser, totalUsers] = await Promise.all([
+      findUserByEmail(normalizedEmail),
+      User.countDocuments(),
+    ]);
 
     if (existingUser) {
       res.status(400).json({ message: 'Email is already registered' });
       return;
     }
 
-    const totalUsers = await User.countDocuments();
     const assignedRole = totalUsers === 0 ? 'admin' : (role || 'manager');
-
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(password, salt);
+    const passwordHash = await bcrypt.hash(password, 10);
 
     const user = await User.create({
       name: name.trim(),
@@ -45,29 +80,17 @@ export const signup = async (req: Request, res: Response): Promise<void> => {
     });
 
     const token = signToken({ userId: user._id, role: user.role });
-    const isSecure = process.env.COOKIE_SECURE === 'true' || (process.env.FRONTEND_URL?.startsWith('https://') ?? false);
-
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: isSecure,
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000 // 1 day
-    });
+    setAuthCookie(res, token);
 
     res.status(201).json({
-      _id: user._id,
-      name: user.name,
-      firstName: user.name.split(' ')[0] || '',
-      lastName: user.name.split(' ').slice(1).join(' ') || '',
-      email: user.email,
-      role: user.role,
+      ...formatUserResponse(user),
       token,
-      message: 'Account created successfully'
+      message: 'Account created successfully',
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const messages = (error as any).errors?.map((e: any) => e.message).join(', ') || 'Validation error';
-      res.status(400).json({ message: messages, errors: (error as any).errors });
+      const messages = error.issues.map((e) => e.message).join(', ') || 'Validation error';
+      res.status(400).json({ message: messages, errors: error.issues });
       return;
     }
     res.status(500).json({ message: 'Server error during registration' });
@@ -78,47 +101,23 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = loginSchema.parse(req.body);
     const normalizedEmail = email.trim().toLowerCase();
-    const user = await User.findOne({
-      $or: [
-        { email: normalizedEmail },
-        { email: email.trim() },
-        { email: { $regex: new RegExp(`^${normalizedEmail}$`, 'i') } }
-      ]
-    });
-    if (!user) {
-      res.status(401).json({ message: 'Invalid credentials' });
-      return;
-    }
+    const user = await findUserByEmail(normalizedEmail);
 
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       res.status(401).json({ message: 'Invalid credentials' });
       return;
     }
 
     const token = signToken({ userId: user._id, role: user.role });
-
-    const isSecure = process.env.COOKIE_SECURE === 'true' || (process.env.FRONTEND_URL?.startsWith('https://') ?? false);
-
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: isSecure,
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000 // 1 day
-    });
+    setAuthCookie(res, token);
 
     res.json({
-      _id: user._id,
-      name: user.name,
-      firstName: user.name.split(' ')[0] || '',
-      lastName: user.name.split(' ').slice(1).join(' ') || '',
-      email: user.email,
-      role: user.role,
-      token
+      ...formatUserResponse(user),
+      token,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({ message: 'Validation error', errors: (error as any).errors });
+      res.status(400).json({ message: 'Validation error', errors: error.issues });
       return;
     }
     res.status(500).json({ message: 'Server error' });
@@ -135,14 +134,7 @@ export const logout = (req: Request, res: Response): void => {
 
 export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
   if (req.user) {
-    res.json({
-      _id: req.user._id,
-      name: req.user.name,
-      firstName: req.user.name.split(' ')[0] || '',
-      lastName: req.user.name.split(' ').slice(1).join(' ') || '',
-      email: req.user.email,
-      role: req.user.role
-    });
+    res.json(formatUserResponse(req.user));
   } else {
     res.status(404).json({ message: 'User not found' });
   }
@@ -163,8 +155,7 @@ export const updatePassword = async (req: AuthRequest, res: Response): Promise<v
       return;
     }
 
-    const salt = await bcrypt.genSalt(10);
-    user.passwordHash = await bcrypt.hash(newPassword, salt);
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
     await user.save();
 
     res.json({ message: 'Password updated successfully' });
@@ -191,14 +182,7 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
     
     await user.save();
     
-    res.json({
-      _id: user._id,
-      name: user.name,
-      firstName: user.name.split(' ')[0] || '',
-      lastName: user.name.split(' ').slice(1).join(' ') || '',
-      email: user.email,
-      role: user.role
-    });
+    res.json(formatUserResponse(user));
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
   }

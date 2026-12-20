@@ -17,6 +17,7 @@ import path from 'path';
 import { User } from './modules/auth/user.model';
 import { InventoryItem } from './modules/inventory/inventory.model';
 import { seedDummyData, ensureMinimumCategoryItems } from './utils/seed-dummy';
+import { ensureDefaultDeliveryPartners } from './modules/delivery-partners/delivery-partner.controller';
 
 dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -65,8 +66,11 @@ const connectWithRetry = async () => {
           console.log('Initial warehouse data auto-seeded successfully!');
         }
 
-        // Ensure every category has at least 5 items
-        await ensureMinimumCategoryItems(5);
+        // Ensure every category has at least 5 items & default delivery partners exist
+        await Promise.all([
+          ensureMinimumCategoryItems(5),
+          ensureDefaultDeliveryPartners(),
+        ]);
 
         // Migrate any shipments with status 'Delayed' to 'In Transit'
         try {

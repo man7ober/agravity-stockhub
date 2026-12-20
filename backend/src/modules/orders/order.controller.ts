@@ -1,11 +1,11 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
-import { Order, IOrder, IOrderItem } from './order.model';
-import { InventoryItem } from '../inventory/inventory.model';
-import { StockMovement } from '../inventory/stock-movement.model';
+import { Order } from './order.model';
 import { Shipment } from '../shipments/shipment.model';
-import { generateTrackingNumber } from '../shipments/shipment.utils';
+import { generateTrackingNumber, generateUniqueShipmentNumber } from '../shipments/shipment.utils';
 import { AuthRequest } from '../../middleware/auth.middleware';
+import { escapeRegex, parsePagination } from '../../utils/query';
+import { applyOrderStockTransition, loadInventoryMap } from './order-stock.service';
 
 const orderItemSchema = z.object({
   inventoryItemId: z.string(),
@@ -48,40 +48,44 @@ const generateOrderNumber = () => `ORD-${Date.now().toString().slice(-6)}-${Math
 
 export const getOrders = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { status, search, page = '1', limit = '10' } = req.query;
-    const query: any = {};
-    if (status) query.status = status;
-    if (search) {
+    const { status, search } = req.query;
+    const query: Record<string, unknown> = {};
+    if (typeof status === 'string' && status.trim()) {
+      query.status = status.trim();
+    }
+    if (typeof search === 'string' && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
       query.$or = [
-        { orderNumber: { $regex: search, $options: 'i' } },
-        { customerName: { $regex: search, $options: 'i' } },
-        { customerEmail: { $regex: search, $options: 'i' } },
-        { phoneNumber: { $regex: search, $options: 'i' } },
-        { phone: { $regex: search, $options: 'i' } },
-        { customerAddress: { $regex: search, $options: 'i' } },
-        { address: { $regex: search, $options: 'i' } },
-        { city: { $regex: search, $options: 'i' } },
-        { state: { $regex: search, $options: 'i' } },
-        { pincode: { $regex: search, $options: 'i' } }
+        { orderNumber: { $regex: safeSearch, $options: 'i' } },
+        { customerName: { $regex: safeSearch, $options: 'i' } },
+        { customerEmail: { $regex: safeSearch, $options: 'i' } },
+        { phoneNumber: { $regex: safeSearch, $options: 'i' } },
+        { phone: { $regex: safeSearch, $options: 'i' } },
+        { customerAddress: { $regex: safeSearch, $options: 'i' } },
+        { address: { $regex: safeSearch, $options: 'i' } },
+        { city: { $regex: safeSearch, $options: 'i' } },
+        { state: { $regex: safeSearch, $options: 'i' } },
+        { pincode: { $regex: safeSearch, $options: 'i' } }
       ];
     }
 
-    const pageNum = parseInt(page as string, 10);
-    const limitNum = parseInt(limit as string, 10);
+    const { page, limit, skip } = parsePagination(req.query, 10);
 
-    const orders = await Order.find(query)
-      .populate('items.inventoryItemId', 'name SKU category unitCost')
-      .skip((pageNum - 1) * limitNum)
-      .limit(limitNum)
-      .sort({ createdAt: -1 });
-
-    const total = await Order.countDocuments(query);
+    const [orders, total] = await Promise.all([
+      Order.find(query)
+        .populate('items.inventoryItemId', 'name SKU category unitCost')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Order.countDocuments(query),
+    ]);
 
     res.json({
       orders,
       total,
-      page: pageNum,
-      totalPages: Math.ceil(total / limitNum)
+      page,
+      totalPages: Math.ceil(total / limit)
     });
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -90,7 +94,9 @@ export const getOrders = async (req: Request, res: Response): Promise<void> => {
 
 export const getOrderById = async (req: Request, res: Response): Promise<void> => {
   try {
-    const order = await Order.findById(req.params.id).populate('items.inventoryItemId', 'name SKU category unitCost');
+    const order = await Order.findById(req.params.id)
+      .populate('items.inventoryItemId', 'name SKU category unitCost')
+      .lean();
     if (!order) {
       res.status(404).json({ message: 'Order not found' });
       return;
@@ -104,13 +110,13 @@ export const getOrderById = async (req: Request, res: Response): Promise<void> =
 export const createOrder = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const data = createOrderSchema.parse(req.body);
+    const inventoryMap = await loadInventoryMap(data.items);
 
     let totalAmount = 0;
     const normalizedItems: Array<{ inventoryItemId: string; quantity: number; unitPrice: number }> = [];
-    const itemsWithDetails: Array<{ inventoryItemId: any; name: string; SKU: string; quantity: number; unitPrice: number }> = [];
-    // Validate items and available stock
+
     for (const item of data.items) {
-      const inv = await InventoryItem.findById(item.inventoryItemId);
+      const inv = inventoryMap.get(String(item.inventoryItemId));
       if (!inv) {
         res.status(400).json({ message: `Item ${item.inventoryItemId} not found` });
         return;
@@ -126,13 +132,6 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
         quantity: item.quantity,
         unitPrice: authoritativeUnitPrice,
       });
-      itemsWithDetails.push({
-        inventoryItemId: inv._id,
-        name: inv.name,
-        SKU: inv.SKU,
-        quantity: item.quantity,
-        unitPrice: authoritativeUnitPrice,
-      });
     }
 
     const phoneVal = data.phoneNumber || data.phone || '';
@@ -143,7 +142,6 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
     const cityVal = (data.city || '').trim();
 
     const order = await Order.create({
-      ...({} as any),
       orderNumber: generateOrderNumber(),
       customerName: data.customerName,
       customerEmail: emailVal,
@@ -155,38 +153,27 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
       city: cityVal,
       pincode: pincodeVal,
       pinCode: pincodeVal,
-      items: normalizedItems,
+      items: normalizedItems as any,
       totalAmount,
       notes: data.notes,
-      createdBy: req.user!._id,
+      createdBy: req.user!._id as any,
       status: 'Processing'
     });
 
     // Reserve stock for all items since orders start in Processing state
-    for (const item of data.items) {
-      const inv = await InventoryItem.findById(item.inventoryItemId);
-      if (!inv) continue;
-      inv.reservedQuantity += item.quantity;
-      await StockMovement.create({
-        ...({} as any),
-        inventoryItemId: inv._id,
-        itemName: inv.name,
-        itemSKU: inv.SKU,
-        type: 'RESERVE',
-        quantity: item.quantity,
-        previousQuantity: inv.quantity,
-        newQuantity: inv.quantity,
-        referenceType: 'Order',
-        referenceId: order._id,
-        createdBy: req.user!._id
-      });
-      await inv.save();
-    }
+    await applyOrderStockTransition({
+      items: data.items,
+      transition: 'RESERVE',
+      referenceType: 'Order',
+      referenceId: order._id as any,
+      userId: req.user!._id as any,
+      inventoryMap,
+    });
 
     res.status(201).json(order);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({ message: 'Validation error', errors: (error as any).errors });
+      res.status(400).json({ message: 'Validation error', errors: error.issues });
       return;
     }
     res.status(500).json({ message: 'Server error' });
@@ -207,11 +194,12 @@ export const updateOrder = async (req: AuthRequest, res: Response): Promise<void
     }
 
     const data = createOrderSchema.parse(req.body);
+    const inventoryMap = await loadInventoryMap(data.items);
 
     let totalAmount = 0;
     const normalizedItems: Array<{ inventoryItemId: string; quantity: number; unitPrice: number }> = [];
     for (const item of data.items) {
-      const inv = await InventoryItem.findById(item.inventoryItemId);
+      const inv = inventoryMap.get(String(item.inventoryItemId));
       if (!inv) {
         res.status(400).json({ message: `Item ${item.inventoryItemId} not found` });
         return;
@@ -264,7 +252,7 @@ export const updateOrder = async (req: AuthRequest, res: Response): Promise<void
     res.json(order);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({ message: 'Validation error', errors: (error as any).errors });
+      res.status(400).json({ message: 'Validation error', errors: error.issues });
       return;
     }
     res.status(500).json({ message: 'Server error' });
@@ -287,110 +275,80 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
       return;
     }
 
-    // State machine logic
-    for (const item of order.items) {
-      const inv = await InventoryItem.findById(item.inventoryItemId);
-      if (!inv) continue;
-
-      if (status === 'Delivered' && oldStatus === 'Processing') {
-        // Deduct physical stock, unreserve
-        inv.reservedQuantity = Math.max(0, inv.reservedQuantity - item.quantity);
-        inv.quantity = Math.max(0, inv.quantity - item.quantity);
-        await StockMovement.create({
-          ...({} as any),
-          inventoryItemId: inv._id,
-          itemName: inv.name,
-          itemSKU: inv.SKU,
-          type: 'OUT',
-          quantity: item.quantity,
-          previousQuantity: inv.quantity + item.quantity,
-          newQuantity: inv.quantity,
-          referenceType: 'Order',
-          referenceId: order._id,
-          createdBy: req.user!._id
-        });
-        await inv.save();
-      }
-      else if (status === 'Cancelled' && oldStatus === 'Processing') {
-        // Unreserve
-        inv.reservedQuantity = Math.max(0, inv.reservedQuantity - item.quantity);
-        await StockMovement.create({
-          ...({} as any),
-          inventoryItemId: inv._id,
-          itemName: inv.name,
-          itemSKU: inv.SKU,
-          type: 'UNRESERVE',
-          quantity: item.quantity,
-          previousQuantity: inv.quantity,
-          newQuantity: inv.quantity,
-          referenceType: 'Order',
-          referenceId: order._id,
-          createdBy: req.user!._id
-        });
-        await inv.save();
-      }
-      else if (status === 'Cancelled' && oldStatus === 'Delivered') {
-        // Order was already delivered and deducted, so return stock to physical inventory
-        inv.quantity += item.quantity;
-        await StockMovement.create({
-          ...({} as any),
-          inventoryItemId: inv._id,
-          itemName: inv.name,
-          itemSKU: inv.SKU,
-          type: 'IN',
-          quantity: item.quantity,
-          previousQuantity: inv.quantity - item.quantity,
-          newQuantity: inv.quantity,
-          referenceType: 'Order',
-          referenceId: order._id,
-          note: `Restocked after order ${order.orderNumber} was cancelled`,
-          createdBy: req.user!._id
-        });
-        await inv.save();
-      }
+    if (status === 'Delivered' && oldStatus === 'Processing') {
+      await applyOrderStockTransition({
+        items: order.items,
+        transition: 'DELIVER_FROM_PROCESSING',
+        referenceType: 'Order',
+        referenceId: order._id as any,
+        userId: req.user!._id as any,
+      });
+    } else if (status === 'Cancelled' && oldStatus === 'Processing') {
+      await applyOrderStockTransition({
+        items: order.items,
+        transition: 'CANCEL_FROM_PROCESSING',
+        referenceType: 'Order',
+        referenceId: order._id as any,
+        userId: req.user!._id as any,
+      });
+    } else if (status === 'Cancelled' && oldStatus === 'Delivered') {
+      await applyOrderStockTransition({
+        items: order.items,
+        transition: 'RESTOCK_FROM_DELIVERED',
+        referenceType: 'Order',
+        referenceId: order._id as any,
+        userId: req.user!._id as any,
+        note: `Restocked after order ${order.orderNumber} was cancelled`,
+      });
     }
 
     order.status = status;
-    await order.save();
-
-    let shipmentForStatus: any = null;
 
     // Sync shipment status with Order status
     if (status === 'Delivered') {
-      // Sync delivery status to existing shipment or create if none
-      const existingShipment: any = await Shipment.findOne({ orderId: order._id } as any);
+      const existingShipment = await Shipment.findOne({ orderId: order._id as any });
       if (existingShipment) {
         if (existingShipment.status !== 'Delivered') {
           existingShipment.status = 'Delivered';
           existingShipment.deliveredAt = new Date();
-          await existingShipment.save();
+          await Promise.all([order.save(), existingShipment.save()]);
+        } else {
+          await order.save();
         }
-        shipmentForStatus = existingShipment;
       } else {
-        const trackingNumber = await generateTrackingNumber();
-        shipmentForStatus = await Shipment.create({
-          ...({} as any),
-          shipmentNumber: `SHP-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 1000)}`,
-          orderId: order._id as any,
-          carrier: 'Default Carrier',
-          trackingNumber,
-          status: 'Delivered',
-          dispatchDate: new Date(),
-          deliveredAt: new Date()
-        });
+        const [trackingNumber, shipmentNumber] = await Promise.all([
+          generateTrackingNumber(),
+          generateUniqueShipmentNumber(),
+        ]);
+        await Promise.all([
+          order.save(),
+          Shipment.create({
+            shipmentNumber,
+            orderId: order._id as any,
+            carrier: 'Default Carrier',
+            trackingNumber,
+            status: 'Delivered',
+            dispatchDate: new Date(),
+            deliveredAt: new Date()
+          }),
+        ]);
       }
     } else if (status === 'Cancelled') {
-      // Mark all associated shipments as Cancelled
-      await Shipment.updateMany(
-        { orderId: order._id as any, status: { $ne: 'Cancelled' } } as any,
-        { $set: { status: 'Cancelled' } }
-      );
+      await Promise.all([
+        order.save(),
+        Shipment.updateMany(
+          { orderId: order._id as any, status: { $ne: 'Cancelled' } },
+          { $set: { status: 'Cancelled' } }
+        ),
+      ]);
+    } else {
+      await order.save();
     }
 
     res.json(order);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({ message: 'Validation error', errors: (error as any).errors });
+      res.status(400).json({ message: 'Validation error', errors: error.issues });
       return;
     }
     console.error(error);

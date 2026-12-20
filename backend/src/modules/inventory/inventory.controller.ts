@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { InventoryItem } from './inventory.model';
 import { StockMovement } from './stock-movement.model';
 import { AuthRequest } from '../../middleware/auth.middleware';
+import { escapeRegex, parsePagination } from '../../utils/query';
 
 const CATEGORY_SKU_PREFIXES: Record<string, string> = {
   'Beauty': 'BEA',
@@ -75,35 +76,37 @@ const inventorySchema = z.object({
 
 export const getItems = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { search, category, page = '1', limit = '10' } = req.query;
-    const query: any = {};
+    const { search, category } = req.query;
+    const query: Record<string, unknown> = {};
 
-    if (search) {
+    if (typeof search === 'string' && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { SKU: { $regex: search, $options: 'i' } }
+        { name: { $regex: safeSearch, $options: 'i' } },
+        { SKU: { $regex: safeSearch, $options: 'i' } }
       ];
     }
-    if (category) {
-      query.category = category;
+    if (typeof category === 'string' && category.trim()) {
+      query.category = category.trim();
     }
 
-    const pageNum = parseInt(page as string, 10);
-    const limitNum = parseInt(limit as string, 10);
+    const { page, limit, skip } = parsePagination(req.query, 10);
 
-    const items = await InventoryItem.find(query)
-      .populate('supplierId', 'name')
-      .skip((pageNum - 1) * limitNum)
-      .limit(limitNum)
-      .sort({ createdAt: -1 });
-
-    const total = await InventoryItem.countDocuments(query);
+    const [items, total] = await Promise.all([
+      InventoryItem.find(query)
+        .populate('supplierId', 'name')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      InventoryItem.countDocuments(query),
+    ]);
 
     res.json({
       items,
       total,
-      page: pageNum,
-      totalPages: Math.ceil(total / limitNum)
+      page,
+      totalPages: Math.ceil(total / limit)
     });
   } catch (error) {
     res.status(500).json({ message: 'Server error fetching inventory items' });
@@ -112,7 +115,7 @@ export const getItems = async (req: Request, res: Response): Promise<void> => {
 
 export const getItemById = async (req: Request, res: Response): Promise<void> => {
   try {
-    const item = await InventoryItem.findById(req.params.id).populate('supplierId', 'name') as any;
+    const item = await InventoryItem.findById(req.params.id).populate('supplierId', 'name').lean();
     if (!item) {
       res.status(404).json({ message: 'Item not found' });
       return;
@@ -266,8 +269,10 @@ export const deleteItem = async (req: Request, res: Response): Promise<void> => 
     }
 
     // Clean up associated stock movements when item is deleted
-    await StockMovement.deleteMany({ inventoryItemId: item._id });
-    await item.deleteOne();
+    await Promise.all([
+      StockMovement.deleteMany({ inventoryItemId: item._id }),
+      item.deleteOne(),
+    ]);
     res.json({ message: 'Item removed' });
   } catch (error) {
     res.status(500).json({ message: 'Server error' });

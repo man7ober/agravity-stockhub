@@ -54,6 +54,10 @@ const orderSchema = new Schema<IOrder>({
   timestamps: true
 });
 
+orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ 'items.inventoryItemId': 1 });
+
 export const Order: Model<IOrder> = (mongoose.models && mongoose.models.Order)
   ? (mongoose.models.Order as Model<IOrder>)
   : model<IOrder>('Order', orderSchema);

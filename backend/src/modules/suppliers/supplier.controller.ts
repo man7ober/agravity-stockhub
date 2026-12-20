@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Supplier } from './supplier.model';
 import { InventoryItem } from '../inventory/inventory.model';
 import { AuthRequest } from '../../middleware/auth.middleware';
+import { escapeRegex, parsePagination } from '../../utils/query';
 
 const supplierSchema = z.object({
   name: z.string().min(1),
@@ -15,31 +16,33 @@ const supplierSchema = z.object({
 
 export const getSuppliers = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { search, page = '1', limit = '10' } = req.query;
-    const query: any = {};
+    const { search } = req.query;
+    const query: Record<string, unknown> = {};
 
-    if (search) {
+    if (typeof search === 'string' && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { contactPerson: { $regex: search, $options: 'i' } }
+        { name: { $regex: safeSearch, $options: 'i' } },
+        { contactPerson: { $regex: safeSearch, $options: 'i' } }
       ];
     }
 
-    const pageNum = parseInt(page as string, 10);
-    const limitNum = parseInt(limit as string, 10);
+    const { page, limit, skip } = parsePagination(req.query, 10);
 
-    const suppliers = await Supplier.find(query)
-      .skip((pageNum - 1) * limitNum)
-      .limit(limitNum)
-      .sort({ createdAt: -1 });
-
-    const total = await Supplier.countDocuments(query);
+    const [suppliers, total] = await Promise.all([
+      Supplier.find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Supplier.countDocuments(query),
+    ]);
 
     res.json({
       suppliers,
       total,
-      page: pageNum,
-      totalPages: Math.ceil(total / limitNum)
+      page,
+      totalPages: Math.ceil(total / limit)
     });
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -48,7 +51,7 @@ export const getSuppliers = async (req: Request, res: Response): Promise<void> =
 
 export const getSupplierById = async (req: Request, res: Response): Promise<void> => {
   try {
-    const supplier = await Supplier.findById(req.params.id);
+    const supplier = await Supplier.findById(req.params.id).lean();
     if (!supplier) {
       res.status(404).json({ message: 'Supplier not found' });
       return;
@@ -113,7 +116,7 @@ export const deleteSupplier = async (req: Request, res: Response): Promise<void>
 
 export const getSupplierProducts = async (req: Request, res: Response): Promise<void> => {
   try {
-    const items = await InventoryItem.find({ supplierId: req.params.id } as any);
+    const items = await InventoryItem.find({ supplierId: req.params.id } as any).lean();
     res.json(items);
   } catch (error) {
     res.status(500).json({ message: 'Server error' });

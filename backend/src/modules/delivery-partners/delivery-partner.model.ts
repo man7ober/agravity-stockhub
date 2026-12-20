@@ -45,6 +45,7 @@ const deliveryPartnerSchema = new Schema<IDeliveryPartner>({
 });
 
 deliveryPartnerSchema.index({ name: 'text', contactPerson: 'text', code: 'text' });
+deliveryPartnerSchema.index({ archivedAt: 1, status: 1, createdAt: -1 });
 
 export const DeliveryPartner: Model<IDeliveryPartner> = (mongoose.models && mongoose.models.DeliveryPartner)
   ? (mongoose.models.DeliveryPartner as Model<IDeliveryPartner>)

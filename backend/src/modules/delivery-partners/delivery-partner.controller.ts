@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import { DeliveryPartner } from './delivery-partner.model';
 import { Shipment } from '../shipments/shipment.model';
+import { escapeRegex, parsePagination } from '../../utils/query';
 
 const defaultSeedPartners = [
   {
@@ -89,8 +90,11 @@ const partnerSchema = z.object({
   notes: z.string().optional()
 });
 
-// Auto-seed default partners if empty and normalize status
+let defaultsEnsured = false;
+
+// Auto-seed default partners if empty and normalize status (runs once per process)
 export const ensureDefaultDeliveryPartners = async () => {
+  if (defaultsEnsured) return;
   try {
     const count = await DeliveryPartner.countDocuments({ archivedAt: null });
     if (count === 0) {
@@ -103,6 +107,7 @@ export const ensureDefaultDeliveryPartners = async () => {
         { $set: { status: 'Active' } }
       );
     }
+    defaultsEnsured = true;
   } catch (err) {
     console.error('Error auto-seeding delivery partners:', err);
   }
@@ -112,20 +117,20 @@ export const getDeliveryPartners = async (req: Request, res: Response): Promise<
   try {
     await ensureDefaultDeliveryPartners();
 
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10;
-    const search = (req.query.search as string || '').trim();
+    const { page, limit, skip } = parsePagination(req.query, 10);
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const status = req.query.status as string;
     const vehicleType = req.query.vehicleType as string;
 
-    const filter: any = { archivedAt: null };
+    const filter: Record<string, unknown> = { archivedAt: null };
 
     if (search) {
+      const safeSearch = escapeRegex(search);
       filter.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { code: { $regex: search, $options: 'i' } },
-        { contactPerson: { $regex: search, $options: 'i' } },
-        { coverageArea: { $regex: search, $options: 'i' } }
+        { name: { $regex: safeSearch, $options: 'i' } },
+        { code: { $regex: safeSearch, $options: 'i' } },
+        { contactPerson: { $regex: safeSearch, $options: 'i' } },
+        { coverageArea: { $regex: safeSearch, $options: 'i' } }
       ];
     }
 
@@ -137,35 +142,34 @@ export const getDeliveryPartners = async (req: Request, res: Response): Promise<
       filter.vehicleType = vehicleType;
     }
 
-    const total = await DeliveryPartner.countDocuments(filter);
-    const partners = await DeliveryPartner.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean();
+    // Run paginated query, active shipments lookup, and global stats in parallel
+    const [total, partners, activeShipments, statusCounts] = await Promise.all([
+      DeliveryPartner.countDocuments(filter),
+      DeliveryPartner.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      Shipment.find({ status: { $in: ['Preparing', 'In Transit'] } })
+        .select('carrier')
+        .lean(),
+      DeliveryPartner.aggregate([
+        { $match: { archivedAt: null } },
+        { $group: { _id: '$status', count: { $sum: 1 } } }
+      ]),
+    ]);
 
-    // Calculate active shipments handled per partner
-    const enrichedPartners = await Promise.all(
-      partners.map(async (partner) => {
-        try {
-          const activeShipmentCount = await Shipment.countDocuments({
-            carrier: { $regex: partner.name.split(' ')[0] || partner.name, $options: 'i' },
-            status: { $in: ['Preparing', 'In Transit'] }
-          });
-          return {
-            ...partner,
-            activeDeliveries: activeShipmentCount
-          };
-        } catch {
-          return { ...partner, activeDeliveries: 0 };
-        }
-      })
-    );
+    const enrichedPartners = partners.map((partner) => {
+      const carrierPrefix = (partner.name.split(' ')[0] || partner.name).toLowerCase();
+      const activeDeliveries = activeShipments.filter(
+        (s) => s.carrier && s.carrier.toLowerCase().includes(carrierPrefix)
+      ).length;
+      return { ...partner, activeDeliveries };
+    });
 
-    // Global partner stats
-    const totalCount = await DeliveryPartner.countDocuments({ archivedAt: null });
-    const activeCount = await DeliveryPartner.countDocuments({ archivedAt: null, status: 'Active' });
-    const inactiveCount = await DeliveryPartner.countDocuments({ archivedAt: null, status: 'Inactive' });
+    const activeCount = statusCounts.find((s) => s._id === 'Active')?.count ?? 0;
+    const inactiveCount = statusCounts.find((s) => s._id === 'Inactive')?.count ?? 0;
+    const totalCount = statusCounts.reduce((sum, s) => sum + s.count, 0);
 
     res.json({
       partners: enrichedPartners,
@@ -188,18 +192,19 @@ export const getDeliveryPartners = async (req: Request, res: Response): Promise<
 
 export const getDeliveryPartnerById = async (req: Request, res: Response): Promise<void> => {
   try {
-    const partner = await DeliveryPartner.findOne({ _id: req.params.id, archivedAt: null });
+    const partner = await DeliveryPartner.findOne({ _id: req.params.id, archivedAt: null }).lean();
     if (!partner) {
       res.status(404).json({ message: 'Delivery Partner not found' });
       return;
     }
 
     const activeShipments = await Shipment.find({
-      carrier: { $regex: partner.name.split(' ')[0] || partner.name, $options: 'i' }
+      carrier: { $regex: escapeRegex(partner.name.split(' ')[0] || partner.name), $options: 'i' }
     })
       .sort({ createdAt: -1 })
       .limit(10)
-      .populate('orderId', 'orderNumber customerName');
+      .populate('orderId', 'orderNumber customerName')
+      .lean();
 
     res.json({
       partner,

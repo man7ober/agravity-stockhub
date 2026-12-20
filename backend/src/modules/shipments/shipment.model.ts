@@ -26,6 +26,11 @@ const shipmentSchema = new Schema<IShipment>({
   timestamps: true
 });
 
+shipmentSchema.index({ orderId: 1 });
+shipmentSchema.index({ status: 1, createdAt: -1 });
+shipmentSchema.index({ carrier: 1, status: 1 });
+shipmentSchema.index({ createdAt: -1 });
+
 export const Shipment: Model<IShipment> = (mongoose.models && mongoose.models.Shipment)
   ? (mongoose.models.Shipment as Model<IShipment>)
   : model<IShipment>('Shipment', shipmentSchema);

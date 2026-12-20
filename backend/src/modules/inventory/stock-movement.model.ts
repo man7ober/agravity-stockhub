@@ -31,6 +31,8 @@ const stockMovementSchema = new Schema<IStockMovement>({
   timestamps: { createdAt: true, updatedAt: false }
 });
 
+stockMovementSchema.index({ type: 1, createdAt: -1 });
+
 export const StockMovement: Model<IStockMovement> = (mongoose.models && mongoose.models.StockMovement)
   ? (mongoose.models.StockMovement as Model<IStockMovement>)
   : model<IStockMovement>('StockMovement', stockMovementSchema);
