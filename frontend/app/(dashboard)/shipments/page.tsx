@@ -143,13 +143,13 @@ function ShipmentsContent() {
   const StatusBadge = ({ status }: { status: string }) => {
     const displayStatus = (status === 'Delayed' || status === 'delayed' || status === 'in-delayed') ? 'In Transit' : status;
     const styles: Record<string, string> = {
-      'Preparing': 'bg-blue-500/20 text-blue-400 border border-blue-500/30',
-      'In Transit': 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30',
-      'Delivered': 'bg-gray-500/20 text-gray-400 border border-gray-500/30',
-      'Cancelled': 'bg-rose-500/20 text-rose-400 border border-rose-500/30',
+      'Preparing': 'bg-blue-50 text-blue-700 border border-blue-200',
+      'In Transit': 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+      'Delivered': 'bg-stone-100 text-stone-700 border border-stone-200',
+      'Cancelled': 'bg-red-50 text-red-700 border border-red-200',
     };
     return (
-      <span className={`px-3 py-1 rounded-md text-sm font-medium ${styles[displayStatus] || 'bg-gray-800 text-gray-300'}`}>
+      <span className={`px-3 py-1 rounded-md text-sm font-medium ${styles[displayStatus] || 'bg-stone-100 text-stone-700 border border-stone-200'}`}>
         {displayStatus}
       </span>
     );
@@ -159,66 +159,64 @@ function ShipmentsContent() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2">Shipments</h1>
-          <p className="text-base text-gray-400">Manage order fulfillment and track deliveries.</p>
+          <h1 className="text-3xl font-bold text-foreground mb-2">Shipments</h1>
+          <p className="text-base text-muted-foreground">Manage order fulfillment and track deliveries.</p>
         </div>
         <button 
           onClick={() => setIsDialogOpen(true)}
-          className="bg-primary hover:bg-primary/90 text-white px-4.5 py-2.5 rounded-lg text-base font-medium transition-colors flex items-center gap-2"
+          className="bg-primary hover:bg-primary-hover text-white px-4.5 py-2.5 rounded-lg text-base font-medium transition-colors flex items-center gap-2 shadow-sm"
         >
           <Plus className="w-5 h-5" /> Create Shipment
         </button>
       </div>
 
-      <div className="bg-card rounded-xl border border-white/5 overflow-hidden flex flex-col">
-        <div className="p-5 border-b border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="bg-card rounded-xl border border-border shadow-xs overflow-hidden flex flex-col">
+        <div className="p-5 border-b border-border flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="relative w-full sm:w-96">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-gray-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-muted-foreground" />
             <input 
               type="text" 
               placeholder="Search shipments..." 
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              className="w-full bg-background border border-white/10 rounded-lg pl-10 pr-4 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-base transition-all"
+              className="w-full bg-background border border-border rounded-lg pl-10 pr-4 py-2.5 text-foreground placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary text-base transition-all"
             />
           </div>
           <div className="relative cursor-pointer">
             <select
               value={filterStatus}
               onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
-              className="appearance-none flex items-center gap-2 text-base font-medium text-gray-300 bg-background border border-white/10 px-4 py-2.5 pr-9 rounded-lg hover:bg-white/5 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer"
+              className="appearance-none flex items-center gap-2 text-base font-medium text-stone-700 bg-background border border-border px-4 py-2.5 pr-9 rounded-lg hover:bg-surface-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
             >
-              <option className="bg-card text-white cursor-pointer" value="">All Statuses</option>
-              <option className="bg-card text-white cursor-pointer" value="Preparing">Preparing</option>
-              <option className="bg-card text-white cursor-pointer" value="In Transit">In Transit</option>
-              <option className="bg-card text-white cursor-pointer" value="Delivered">Delivered</option>
-              <option className="bg-card text-white cursor-pointer" value="Cancelled">Cancelled</option>
+              <option className="bg-card text-foreground cursor-pointer" value="">All Statuses</option>
+              <option className="bg-card text-foreground cursor-pointer" value="Preparing">Preparing</option>
+              <option className="bg-card text-foreground cursor-pointer" value="In Transit">In Transit</option>
+              <option className="bg-card text-foreground cursor-pointer" value="Delivered">Delivered</option>
+              <option className="bg-card text-foreground cursor-pointer" value="Cancelled">Cancelled</option>
             </select>
-            <Filter className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+            <Filter className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
           </div>
         </div>
 
         <div className="overflow-x-auto min-h-[400px]">
           <table className="w-full text-base text-left">
-            <thead className="text-sm font-semibold text-gray-400 uppercase tracking-wider bg-background/50 border-b border-white/5">
+            <thead className="text-sm font-semibold text-muted-foreground uppercase tracking-wider bg-surface-muted border-b border-border">
               <tr>
-                <th className="px-5 py-4 font-semibold">Shipment #</th>
-                <th className="px-5 py-4 font-semibold">Order #</th>
-                <th className="px-5 py-4 font-semibold">Customer</th>
-                <th className="px-5 py-4 font-semibold">Carrier</th>
-                <th className="px-5 py-4 font-semibold">Tracking #</th>
+                <th className="px-5 py-4 font-semibold text-left">Shipment #</th>
+                <th className="px-5 py-4 font-semibold text-center">Order #</th>
+                <th className="px-5 py-4 font-semibold text-center">Customer</th>
                 <th className="px-5 py-4 font-semibold text-center">Status</th>
-                <th className="px-5 py-4 font-semibold">Date</th>
+                <th className="px-5 py-4 font-semibold text-center">Date</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-10 text-gray-400 text-base">Loading shipments...</td>
+                  <td colSpan={5} className="text-center py-10 text-muted-foreground text-base">Loading shipments...</td>
                 </tr>
               ) : shipments.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-10 text-gray-400 text-base">No shipments found.</td>
+                  <td colSpan={5} className="text-center py-10 text-muted-foreground text-base">No shipments found.</td>
                 </tr>
               ) : shipments.map((shipment) => {
                 const date = shipment.createdAt ? new Date(shipment.createdAt).toLocaleDateString() : '-';
@@ -226,31 +224,24 @@ function ShipmentsContent() {
                   <tr 
                     key={shipment._id} 
                     onClick={() => { setSelectedShipment(shipment); setIsDetailsOpen(true); }}
-                    className="hover:bg-white/[0.02] transition-colors cursor-pointer group"
+                    className="hover:bg-surface-muted/60 transition-colors cursor-pointer group"
                   >
-                    <td className="px-5 py-4 font-medium text-white flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-white/5 text-gray-400 flex items-center justify-center shrink-0 group-hover:bg-primary/20 group-hover:text-primary transition-colors">
+                    <td className="px-5 py-4 font-medium text-foreground flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-surface-muted border border-border text-primary flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
                         <Truck className="w-4.5 h-4.5 text-primary" />
                       </div>
                       <span className="truncate group-hover:text-primary transition-colors font-medium text-base">{shipment.shipmentNumber}</span>
                     </td>
-                    <td className="px-5 py-4 text-gray-300 font-mono text-sm whitespace-nowrap">
+                    <td className="px-5 py-4 text-center text-foreground text-sm whitespace-nowrap">
                       {shipment.orderId?.orderNumber || 'N/A'}
                     </td>
-                    <td className="px-5 py-4 text-gray-300 whitespace-nowrap">
-                      <div className="flex flex-col">
-                        <span className="font-medium text-white text-base">{shipment.orderId?.customerName || 'N/A'}</span>
-                        {(shipment.orderId?.phoneNumber || shipment.orderId?.phone) && (
-                          <span className="text-sm text-gray-400 font-mono mt-0.5">{shipment.orderId?.phoneNumber || shipment.orderId?.phone}</span>
-                        )}
-                      </div>
+                    <td className="px-5 py-4 text-center text-stone-700 whitespace-nowrap">
+                      <span className="font-medium text-foreground text-base">{shipment.orderId?.customerName || 'N/A'}</span>
                     </td>
-                    <td className="px-5 py-4 text-gray-300 whitespace-nowrap text-base">{shipment.carrier}</td>
-                    <td className="px-5 py-4 text-gray-300 font-mono text-sm whitespace-nowrap">{shipment.trackingNumber || '-'}</td>
                     <td className="px-5 py-4 text-center">
                       <StatusBadge status={shipment.status} />
                     </td>
-                    <td className="px-5 py-4 text-gray-400 text-sm whitespace-nowrap">{date}</td>
+                    <td className="px-5 py-4 text-center text-foreground text-sm whitespace-nowrap">{date}</td>
                   </tr>
                 );
               })}
@@ -259,22 +250,22 @@ function ShipmentsContent() {
         </div>
 
         {/* Pagination */}
-        <div className="p-4 border-t border-white/5 flex items-center justify-between bg-background/30">
-          <p className="text-base text-gray-400">
-            Page <span className="font-semibold text-white">{page}</span> of <span className="font-semibold text-white">{totalPages || 1}</span>
+        <div className="p-4 border-t border-border flex items-center justify-between bg-surface-muted/50">
+          <p className="text-base text-muted-foreground">
+            Page <span className="font-semibold text-foreground">{page}</span> of <span className="font-semibold text-foreground">{totalPages || 1}</span>
           </p>
           <div className="flex gap-2">
             <button 
               disabled={page === 1}
               onClick={() => setPage(p => p - 1)}
-              className="px-4 py-2 text-sm sm:text-base font-medium bg-card border border-white/10 rounded-lg hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-white"
+              className="px-4 py-2 text-sm sm:text-base font-medium bg-card border border-border rounded-lg hover:bg-surface-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-foreground"
             >
               Previous
             </button>
             <button 
               disabled={page >= totalPages}
               onClick={() => setPage(p => p + 1)}
-              className="px-4 py-2 text-sm sm:text-base font-medium bg-card border border-white/10 rounded-lg hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-white"
+              className="px-4 py-2 text-sm sm:text-base font-medium bg-card border border-border rounded-lg hover:bg-surface-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-foreground"
             >
               Next
             </button>
@@ -302,22 +293,22 @@ function ShipmentsContent() {
       />
 
       {confirmConfig?.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-card border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl p-6">
-            <h3 className="text-xl font-semibold text-white mb-2">Confirm Status Update</h3>
-            <p className="text-gray-400 mb-6 text-base">
-              Are you sure you want to mark this shipment as <span className="font-medium text-white">{confirmConfig.newStatus}</span>?
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-sm p-4">
+          <div className="bg-card border border-border rounded-2xl w-full max-w-sm shadow-2xl p-6">
+            <h3 className="text-xl font-semibold text-foreground mb-2">Confirm Status Update</h3>
+            <p className="text-muted-foreground mb-6 text-base">
+              Are you sure you want to mark this shipment as <span className="font-medium text-foreground">{confirmConfig.newStatus}</span>?
             </p>
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setConfirmConfig(null)}
-                className="px-4 py-2 rounded-lg text-base font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+                className="px-4 py-2 rounded-lg text-base font-medium text-stone-700 hover:text-foreground hover:bg-surface-muted transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={confirmStatusChange}
-                className="px-4.5 py-2 rounded-lg text-base font-medium bg-primary text-white hover:bg-primary/90 transition-colors"
+                className="px-4.5 py-2 rounded-lg text-base font-medium bg-primary text-white hover:bg-primary-hover transition-colors"
               >
                 Confirm
               </button>
@@ -331,7 +322,7 @@ function ShipmentsContent() {
 
 export default function ShipmentsPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-gray-400">Loading shipments...</div>}>
+    <Suspense fallback={<div className="p-8 text-muted-foreground">Loading shipments...</div>}>
       <ShipmentsContent />
     </Suspense>
   );

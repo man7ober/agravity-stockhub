@@ -6,14 +6,11 @@ import { StockMovement } from '../inventory/stock-movement.model';
 import { Shipment } from '../shipments/shipment.model';
 import { generateTrackingNumber } from '../shipments/shipment.utils';
 import { AuthRequest } from '../../middleware/auth.middleware';
-import {
-  sendOrderStatusUpdateToCustomer
-} from '../email/email.service';
 
 const orderItemSchema = z.object({
   inventoryItemId: z.string(),
   quantity: z.number().min(1),
-  unitPrice: z.number().min(0),
+  unitPrice: z.number().min(0).optional(),
 });
 
 const isValidPhoneFormat = (val?: string) => {
@@ -44,7 +41,7 @@ const createOrderSchema = z.object({
 });
 
 const updateStatusSchema = z.object({
-  status: z.enum(['Created', 'Processing', 'Shipped', 'Delayed', 'Delivered', 'Cancelled']),
+  status: z.enum(['Processing', 'Delivered', 'Cancelled']),
 });
 
 const generateOrderNumber = () => `ORD-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 1000)}`;
@@ -109,6 +106,7 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
     const data = createOrderSchema.parse(req.body);
 
     let totalAmount = 0;
+    const normalizedItems: Array<{ inventoryItemId: string; quantity: number; unitPrice: number }> = [];
     const itemsWithDetails: Array<{ inventoryItemId: any; name: string; SKU: string; quantity: number; unitPrice: number }> = [];
     // Validate items and available stock
     for (const item of data.items) {
@@ -121,13 +119,19 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
         res.status(400).json({ message: `Insufficient stock for ${inv.name}` });
         return;
       }
-      totalAmount += item.quantity * item.unitPrice;
+      const authoritativeUnitPrice = inv.unitCost;
+      totalAmount += item.quantity * authoritativeUnitPrice;
+      normalizedItems.push({
+        inventoryItemId: item.inventoryItemId,
+        quantity: item.quantity,
+        unitPrice: authoritativeUnitPrice,
+      });
       itemsWithDetails.push({
         inventoryItemId: inv._id,
         name: inv.name,
         SKU: inv.SKU,
         quantity: item.quantity,
-        unitPrice: item.unitPrice,
+        unitPrice: authoritativeUnitPrice,
       });
     }
 
@@ -151,22 +155,32 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
       city: cityVal,
       pincode: pincodeVal,
       pinCode: pincodeVal,
-      items: data.items,
+      items: normalizedItems,
       totalAmount,
       notes: data.notes,
       createdBy: req.user!._id,
-      status: 'Created'
+      status: 'Processing'
     });
 
-    // Send order confirmation email only to the customer/user (never to warehouse team)
-    if (order.customerEmail) {
-      try {
-        await sendOrderStatusUpdateToCustomer(order, 'Created', {
-          itemsDetails: itemsWithDetails,
-        });
-      } catch (err) {
-        console.error('[Email Service] Error sending customer order confirmation email:', err);
-      }
+    // Reserve stock for all items since orders start in Processing state
+    for (const item of data.items) {
+      const inv = await InventoryItem.findById(item.inventoryItemId);
+      if (!inv) continue;
+      inv.reservedQuantity += item.quantity;
+      await StockMovement.create({
+        ...({} as any),
+        inventoryItemId: inv._id,
+        itemName: inv.name,
+        itemSKU: inv.SKU,
+        type: 'RESERVE',
+        quantity: item.quantity,
+        previousQuantity: inv.quantity,
+        newQuantity: inv.quantity,
+        referenceType: 'Order',
+        referenceId: order._id,
+        createdBy: req.user!._id
+      });
+      await inv.save();
     }
 
     res.status(201).json(order);
@@ -187,14 +201,15 @@ export const updateOrder = async (req: AuthRequest, res: Response): Promise<void
       return;
     }
 
-    if (order.status !== 'Created') {
-      res.status(400).json({ message: 'Can only edit orders that are in Created status' });
+    if (order.status !== 'Processing') {
+      res.status(400).json({ message: 'Can only edit orders that are in Processing status' });
       return;
     }
 
     const data = createOrderSchema.parse(req.body);
 
     let totalAmount = 0;
+    const normalizedItems: Array<{ inventoryItemId: string; quantity: number; unitPrice: number }> = [];
     for (const item of data.items) {
       const inv = await InventoryItem.findById(item.inventoryItemId);
       if (!inv) {
@@ -205,7 +220,13 @@ export const updateOrder = async (req: AuthRequest, res: Response): Promise<void
         res.status(400).json({ message: `Insufficient stock for ${inv.name}` });
         return;
       }
-      totalAmount += item.quantity * item.unitPrice;
+      const authoritativeUnitPrice = inv.unitCost;
+      totalAmount += item.quantity * authoritativeUnitPrice;
+      normalizedItems.push({
+        inventoryItemId: item.inventoryItemId,
+        quantity: item.quantity,
+        unitPrice: authoritativeUnitPrice,
+      });
     }
 
     order.customerName = data.customerName;
@@ -236,7 +257,7 @@ export const updateOrder = async (req: AuthRequest, res: Response): Promise<void
     if (data.notes !== undefined) {
       order.notes = data.notes;
     }
-    order.items = data.items as any;
+    order.items = normalizedItems as any;
     order.totalAmount = totalAmount;
 
     await order.save();
@@ -271,41 +292,10 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
       const inv = await InventoryItem.findById(item.inventoryItemId);
       if (!inv) continue;
 
-      if (status === 'Processing' && oldStatus === 'Created') {
-        // Reserve stock
-        if (inv.quantity - inv.reservedQuantity < item.quantity) {
-          res.status(400).json({ message: `Insufficient stock to process ${inv.name}` });
-          return;
-        }
-        inv.reservedQuantity += item.quantity;
-        await StockMovement.create({
-          ...({} as any),
-          inventoryItemId: inv._id,
-          itemName: inv.name,
-          itemSKU: inv.SKU,
-          type: 'RESERVE',
-          quantity: item.quantity,
-          previousQuantity: inv.quantity,
-          newQuantity: inv.quantity,
-          referenceType: 'Order',
-          referenceId: order._id,
-          createdBy: req.user!._id
-        });
-        await inv.save();
-      }
-      else if (status === 'Shipped') {
-        if (oldStatus === 'Processing') {
-          // Deduct physical stock, unreserve
-          inv.reservedQuantity -= item.quantity;
-          inv.quantity -= item.quantity;
-        } else if (oldStatus === 'Created') {
-          // Direct deduct physical stock
-          if (inv.quantity - inv.reservedQuantity < item.quantity) {
-            res.status(400).json({ message: `Insufficient stock for ${inv.name}` });
-            return;
-          }
-          inv.quantity -= item.quantity;
-        }
+      if (status === 'Delivered' && oldStatus === 'Processing') {
+        // Deduct physical stock, unreserve
+        inv.reservedQuantity = Math.max(0, inv.reservedQuantity - item.quantity);
+        inv.quantity = Math.max(0, inv.quantity - item.quantity);
         await StockMovement.create({
           ...({} as any),
           inventoryItemId: inv._id,
@@ -323,7 +313,7 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
       }
       else if (status === 'Cancelled' && oldStatus === 'Processing') {
         // Unreserve
-        inv.reservedQuantity -= item.quantity;
+        inv.reservedQuantity = Math.max(0, inv.reservedQuantity - item.quantity);
         await StockMovement.create({
           ...({} as any),
           inventoryItemId: inv._id,
@@ -339,8 +329,8 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
         });
         await inv.save();
       }
-      else if (status === 'Cancelled' && oldStatus === 'Shipped') {
-        // Order was already shipped and deducted, so return stock to physical inventory
+      else if (status === 'Cancelled' && oldStatus === 'Delivered') {
+        // Order was already delivered and deducted, so return stock to physical inventory
         inv.quantity += item.quantity;
         await StockMovement.create({
           ...({} as any),
@@ -365,38 +355,8 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
 
     let shipmentForStatus: any = null;
 
-    // Auto-create shipment if order is marked as Shipped
-    if (status === 'Shipped') {
-      const existingShipment: any = await Shipment.findOne({ orderId: order._id } as any);
-      if (!existingShipment) {
-        const trackingNumber = await generateTrackingNumber();
-        shipmentForStatus = await Shipment.create({
-          ...({} as any),
-          shipmentNumber: `SHP-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 1000)}`,
-          orderId: order._id as any,
-          carrier: 'Default Carrier',
-          trackingNumber,
-          status: 'In Transit',
-          dispatchDate: new Date()
-        });
-      } else if (existingShipment.status === 'Cancelled') {
-        existingShipment.status = 'In Transit';
-        if (!existingShipment.dispatchDate) existingShipment.dispatchDate = new Date();
-        await existingShipment.save();
-        shipmentForStatus = existingShipment;
-      } else {
-        shipmentForStatus = existingShipment;
-      }
-    } else if (status === 'Delayed') {
-      const existingShipment: any = await Shipment.findOne({ orderId: order._id } as any);
-      if (existingShipment && existingShipment.status !== 'Delivered' && existingShipment.status !== 'Cancelled') {
-        existingShipment.status = 'In Transit';
-        await existingShipment.save();
-        shipmentForStatus = existingShipment;
-      } else {
-        shipmentForStatus = existingShipment;
-      }
-    } else if (status === 'Delivered') {
+    // Sync shipment status with Order status
+    if (status === 'Delivered') {
       // Sync delivery status to existing shipment or create if none
       const existingShipment: any = await Shipment.findOne({ orderId: order._id } as any);
       if (existingShipment) {
@@ -425,35 +385,6 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
         { orderId: order._id as any, status: { $ne: 'Cancelled' } } as any,
         { $set: { status: 'Cancelled' } }
       );
-    }
-
-    // Send customer email on order lifecycle status updates (Processing, Shipped, Delivered, Cancelled)
-    if (['Processing', 'Shipped', 'Delivered', 'Cancelled'].includes(status)) {
-      try {
-        const popOrder = await Order.findById(order._id).populate('items.inventoryItemId', 'name SKU');
-        if (popOrder) {
-          const itemsDetails = (popOrder.items || []).map((i: any) => ({
-            name: i.inventoryItemId?.name || 'Item',
-            SKU: i.inventoryItemId?.SKU,
-            quantity: i.quantity,
-            unitPrice: i.unitPrice,
-          }));
-
-          if (!shipmentForStatus) {
-            shipmentForStatus = await Shipment.findOne({ orderId: order._id } as any);
-          }
-
-          await sendOrderStatusUpdateToCustomer(popOrder, status as any, {
-            carrier: shipmentForStatus?.carrier,
-            trackingNumber: shipmentForStatus?.trackingNumber,
-            dispatchDate: shipmentForStatus?.dispatchDate,
-            deliveredAt: shipmentForStatus?.deliveredAt,
-            itemsDetails,
-          });
-        }
-      } catch (err) {
-        console.error('[Email Service] Error sending customer status notification:', err);
-      }
     }
 
     res.json(order);

@@ -153,6 +153,14 @@ describe('API Integration Tests', () => {
     expect(res.body.items).toBeDefined();
   });
 
+  it('should provide next auto-generated shipment number', async () => {
+    const res = await request(app)
+      .get('/api/v1/shipments/next-shipment-number')
+      .set('Cookie', `token=${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.shipmentNumber).toMatch(/^SHP-\d{6}-\d{3}$/);
+  });
+
   it('should provide next auto-generated tracking number', async () => {
     const res = await request(app)
       .get('/api/v1/shipments/next-tracking-number')
@@ -209,7 +217,30 @@ describe('API Integration Tests', () => {
     expect(res.body.trackingNumber).toBe('CUSTOM-TRACK-999');
   });
 
-  it('should mark shipment as Cancelled when a shipped order is cancelled and restock inventory', async () => {
+  it('should respect pre-assigned shipment number when creating a shipment', async () => {
+    const order = await Order.create({ ...({} as any),
+      orderNumber: 'ORD-TEST-1003',
+      customerName: 'Wayne Test Corp',
+      items: [],
+      status: 'Processing',
+      totalAmount: 300,
+      createdBy: testUser._id
+    });
+
+    const customShp = `SHP-999999-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+    const res = await request(app)
+      .post('/api/v1/shipments')
+      .set('Cookie', `token=${token}`)
+      .send({
+        orderId: order._id.toString(),
+        shipmentNumber: customShp
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.shipmentNumber).toBe(customShp);
+  });
+
+  it('should mark shipment as Cancelled when a delivered order is cancelled and restock inventory', async () => {
     // 1. Create an inventory item with 50 units
     const item: any = await InventoryItem.create({ ...({} as any),
       name: 'Test Widget',
@@ -222,7 +253,7 @@ describe('API Integration Tests', () => {
       supplierId: new mongoose.Types.ObjectId() as any
     });
 
-    // 2. Create order with 5 units
+    // 2. Create order with 5 units (starts in Processing, reserves 5 units)
     const orderRes = await request(app)
       .post('/api/v1/orders')
       .set('Cookie', `token=${token}`)
@@ -233,30 +264,23 @@ describe('API Integration Tests', () => {
     expect(orderRes.status).toBe(201);
     const orderId = orderRes.body._id;
 
-    // 3. Mark Processing (reserves 5 units)
-    const procRes = await request(app)
+    // 3. Mark Delivered (deducts 5 units from quantity, auto-creates shipment)
+    const delivRes = await request(app)
       .patch(`/api/v1/orders/${orderId}/status`)
       .set('Cookie', `token=${token}`)
-      .send({ status: 'Processing' });
-    expect(procRes.status).toBe(200);
-
-    // 4. Mark Shipped (deducts 5 units from quantity, auto-creates shipment)
-    const shipRes = await request(app)
-      .patch(`/api/v1/orders/${orderId}/status`)
-      .set('Cookie', `token=${token}`)
-      .send({ status: 'Shipped' });
-    expect(shipRes.status).toBe(200);
+      .send({ status: 'Delivered' });
+    expect(delivRes.status).toBe(200);
 
     // Check shipment was created
     const createdShipment = await Shipment.findOne({ orderId: orderId as any });
     expect(createdShipment).toBeDefined();
-    expect(createdShipment?.status).toBe('In Transit');
+    expect(createdShipment?.status).toBe('Delivered');
 
     // Verify stock was deducted (50 - 5 = 45)
     const midItem = await InventoryItem.findById(item._id);
     expect(midItem?.quantity).toBe(45);
 
-    // 5. User cancels the shipped order
+    // 4. User cancels the delivered order
     const cancelRes = await request(app)
       .patch(`/api/v1/orders/${orderId}/status`)
       .set('Cookie', `token=${token}`)
@@ -264,12 +288,12 @@ describe('API Integration Tests', () => {
     expect(cancelRes.status).toBe(200);
     expect(cancelRes.body.status).toBe('Cancelled');
 
-    // 6. Assert shipment is now marked as Cancelled
+    // 5. Assert shipment is now marked as Cancelled
     const updatedShipment = await Shipment.findOne({ orderId: orderId as any });
     expect(updatedShipment).toBeDefined();
     expect(updatedShipment?.status).toBe('Cancelled');
 
-    // 7. Assert inventory was restocked back to 50
+    // 6. Assert inventory was restocked back to 50
     const finalItem = await InventoryItem.findById(item._id);
     expect(finalItem?.quantity).toBe(50);
     expect(finalItem?.reservedQuantity).toBe(0);
@@ -408,6 +432,37 @@ describe('API Integration Tests', () => {
     expect(getRes.body.carrier).toBe('UPS');
     expect(getRes.body.orderId.customerName).toBe('Shipment Detail Customer');
     expect(getRes.body.orderId.phoneNumber).toBe('+1-555-7788');
+  });
+
+  it('should auto-generate SKU based on selected category', async () => {
+    const nextSkuRes = await request(app)
+      .get('/api/v1/inventory/next-sku?category=Electronics')
+      .set('Cookie', `token=${token}`);
+
+    expect(nextSkuRes.status).toBe(200);
+    expect(nextSkuRes.body.prefix).toBe('ELC');
+    expect(nextSkuRes.body.sku).toMatch(/^ELC-\d{4,}$/);
+
+    const createRes = await request(app)
+      .post('/api/v1/inventory')
+      .set('Cookie', `token=${token}`)
+      .send({
+        name: 'Auto SKU Headphones',
+        category: 'Audio',
+        quantity: 12,
+        reorderThreshold: 5,
+        unitCost: 1999,
+      });
+
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.SKU).toMatch(/^AUD-\d{4,}$/);
+
+    const nextAudioRes = await request(app)
+      .get('/api/v1/inventory/next-sku?category=Audio')
+      .set('Cookie', `token=${token}`);
+
+    expect(nextAudioRes.status).toBe(200);
+    expect(nextAudioRes.body.sku).not.toBe(createRes.body.SKU);
   });
 });
 

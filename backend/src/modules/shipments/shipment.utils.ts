@@ -32,3 +32,14 @@ export const generateTrackingNumber = async (): Promise<string> => {
 
   return candidate;
 };
+
+/**
+ * Automatically generates a unique shipment number in the format SHP-xxxxxx-xxx.
+ */
+export const generateUniqueShipmentNumber = async (): Promise<string> => {
+  let candidate = `SHP-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+  while (await Shipment.exists({ shipmentNumber: candidate } as any)) {
+    candidate = `SHP-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+  }
+  return candidate;
+};

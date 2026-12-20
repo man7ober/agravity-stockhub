@@ -4,7 +4,6 @@ import { InventoryItem } from '../inventory/inventory.model';
 import { StockMovement } from '../inventory/stock-movement.model';
 import { Order } from '../orders/order.model';
 import { Shipment } from '../shipments/shipment.model';
-import { Supplier } from '../suppliers/supplier.model';
 
 export const getDashboardData = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
@@ -14,6 +13,12 @@ export const getDashboardData = async (req: AuthRequest, res: Response): Promise
     ]);
     const totalStock = totalStockResult.length > 0 ? totalStockResult[0].totalQuantity : 0;
 
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    const totalOrders = await Order.countDocuments({
+      createdAt: { $gte: startOfMonth, $lte: endOfMonth }
+    });
     const processingOrders = await Order.countDocuments({ status: 'Processing' });
 
     const startOfDay = new Date();
@@ -25,20 +30,21 @@ export const getDashboardData = async (req: AuthRequest, res: Response): Promise
       status: { $nin: ['Delivered', 'Cancelled'] } 
     });
 
-    const activeSuppliers = await Supplier.countDocuments({
-      archivedAt: null
+    const lowStockCount = await InventoryItem.countDocuments({
+      $expr: { $lte: ['$quantity', '$reorderThreshold'] }
     });
 
     const kpiData = {
       totalStock,
+      totalOrders,
       pendingOrders: processingOrders,
       processingOrders,
       activeShipments,
-      activeSuppliers
+      lowStockItems: lowStockCount
     };
 
-    // 2. Recent Activity (last 5 valid stock movements)
-    const recentActivityRaw = await StockMovement.find()
+    // 2. Recent Activity (last 5 valid IN/OUT stock movements)
+    const recentActivityRaw = await StockMovement.find({ type: { $in: ['IN', 'OUT'] } })
       .populate('inventoryItemId', 'name SKU')
       .sort({ createdAt: -1 })
       .limit(15);
@@ -47,19 +53,71 @@ export const getDashboardData = async (req: AuthRequest, res: Response): Promise
       .filter((act: any) => act.inventoryItemId?.name || act.itemName)
       .slice(0, 5);
 
-    // 3. Recent Orders (last 5 orders)
-    const recentOrders = await Order.find()
-      .populate('items.inventoryItemId', 'name SKU category unitCost')
-      .sort({ createdAt: -1 })
-      .limit(5);
+    // 3. Order Trends (Count by Date for the last 30 days)
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    // 4. Low Stock Items (quantity <= reorderThreshold, limit 5)
+    const orderTrendsRaw = await Order.aggregate([
+      {
+        $match: {
+          createdAt: { $gte: thirtyDaysAgo }
+        }
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          count: { $sum: 1 }
+        }
+      },
+      { $sort: { _id: 1 } }
+    ]);
+
+    const orderTrends = orderTrendsRaw.map(o => ({
+      date: o._id,
+      count: o.count
+    }));
+
+    // 4. Most Purchased Items (Top 5 by quantity ordered, excluding Cancelled orders)
+    const mostPurchasedItems = await Order.aggregate([
+      {
+        $match: {
+          status: { $ne: 'Cancelled' }
+        }
+      },
+      { $unwind: '$items' },
+      {
+        $group: {
+          _id: '$items.inventoryItemId',
+          totalQuantity: { $sum: '$items.quantity' }
+        }
+      },
+      { $sort: { totalQuantity: -1 } },
+      { $limit: 5 },
+      {
+        $lookup: {
+          from: InventoryItem.collection.name,
+          localField: '_id',
+          foreignField: '_id',
+          as: 'item'
+        }
+      },
+      { $unwind: '$item' },
+      {
+        $project: {
+          _id: 0,
+          name: '$item.name',
+          sku: '$item.SKU',
+          totalQuantity: 1
+        }
+      }
+    ]);
+
+    // 5. Low Stock Items (quantity <= reorderThreshold)
     const lowStockItems = await InventoryItem.find({
       $expr: { $lte: ['$quantity', '$reorderThreshold'] }
     })
       .select('name SKU quantity reorderThreshold')
-      .sort({ quantity: 1 })
-      .limit(5);
+      .sort({ quantity: 1 });
 
     res.json({
       user: {
@@ -68,7 +126,8 @@ export const getDashboardData = async (req: AuthRequest, res: Response): Promise
       },
       kpiData,
       recentActivity,
-      recentOrders,
+      orderTrends,
+      mostPurchasedItems,
       lowStockItems
     });
   } catch (error) {

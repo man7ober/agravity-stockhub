@@ -34,13 +34,6 @@ services:
       MONGODB_URI: mongodb://mongodb:27017/stockhub
       JWT_SECRET: supersecretjwtkey123
       FRONTEND_URL: http://localhost:3000
-      EMAIL_FROM: "${EMAIL_FROM:-StockHub Warehouse <notifications@stockhub.com>}"
-      RANDOM_SENDER_EMAIL: ${RANDOM_SENDER_EMAIL:-false}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_SECURE: ${SMTP_SECURE:-false}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
     depends_on:
       mongodb:
         condition: service_healthy

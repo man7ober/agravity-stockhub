@@ -9,10 +9,10 @@ async function backfillMissingShipments() {
   await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/stockhub');
 
   const orders = await Order.find({
-    status: { $in: ['Shipped', 'Delivered'] }
+    status: 'Delivered'
   }).sort({ createdAt: 1 });
 
-  console.log(`Checking ${orders.length} shipped/delivered order(s)...`);
+  console.log(`Checking ${orders.length} delivered order(s)...`);
 
   let createdCount = 0;
   for (const order of orders) {

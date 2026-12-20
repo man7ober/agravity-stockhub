@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${outfit.className} antialiased bg-background text-gray-200`}>
+      <body className={`${outfit.className} antialiased bg-background text-foreground`}>
         {children}
       </body>
     </html>

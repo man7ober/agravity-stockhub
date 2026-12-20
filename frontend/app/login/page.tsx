@@ -49,33 +49,33 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background text-gray-200 px-4 py-12">
-      <div className="w-full max-w-lg p-10 bg-card rounded-2xl border border-white/5 shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center bg-background text-foreground px-4 py-12">
+      <div className="w-full max-w-lg p-10 bg-card rounded-2xl border border-border shadow-xl shadow-stone-900/5">
         <div className="flex flex-col items-center mb-8">
           <div className="bg-primary p-4 rounded-2xl shadow-lg shadow-primary/25 mb-4">
             <Package className="w-10 h-10 text-white" />
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">StockHub</h1>
-          <p className="text-base text-gray-400 mt-2">Login to your account</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">StockHub</h1>
+          <p className="text-base text-muted-foreground mt-2">Login to your account</p>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-base p-4 rounded-xl mb-6 text-center font-medium animate-in fade-in duration-200">
+          <div className="bg-red-50 border border-red-200 text-red-700 text-base p-4 rounded-xl mb-6 text-center font-medium animate-in fade-in duration-200">
             {error}
           </div>
         )}
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label className="block text-base font-semibold text-gray-300 mb-2">Email</label>
+            <label className="block text-base font-semibold text-stone-700 mb-2">Email</label>
             <div className="relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-stone-400" />
               <input
                 type="email"
                 required
                 autoComplete="email"
                 placeholder="name@company.com"
-                className="w-full bg-background border border-white/10 rounded-xl pl-12 pr-4 py-3.5 text-base text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                className="w-full bg-background border border-border rounded-xl pl-12 pr-4 py-3.5 text-base text-foreground placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -83,15 +83,15 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-base font-semibold text-gray-300 mb-2">Password</label>
+            <label className="block text-base font-semibold text-stone-700 mb-2">Password</label>
             <div className="relative">
-              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-stone-400" />
               <input
                 type={showPassword ? 'text' : 'password'}
                 required
                 autoComplete="current-password"
                 placeholder="Enter your password"
-                className="w-full bg-background border border-white/10 rounded-xl pl-12 pr-12 py-3.5 text-base text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                className="w-full bg-background border border-border rounded-xl pl-12 pr-12 py-3.5 text-base text-foreground placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -99,7 +99,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 tabIndex={-1}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors cursor-pointer"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -110,7 +110,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-4 rounded-xl text-lg transition-all shadow-md shadow-primary/25 mt-4 disabled:opacity-50 flex items-center justify-center gap-2 group cursor-pointer"
+            className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-4 rounded-xl text-lg transition-all shadow-md shadow-primary/25 mt-4 disabled:opacity-50 flex items-center justify-center gap-2 group cursor-pointer"
           >
             {loading ? (
               <span>Signing in...</span>
@@ -123,9 +123,9 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-white/5 text-center text-base text-gray-400">
+        <div className="mt-8 pt-6 border-t border-border text-center text-base text-muted-foreground">
           Don&apos;t have an account?{' '}
-          <Link href="/signup" className="text-primary hover:text-primary/80 font-semibold hover:underline transition-colors">
+          <Link href="/signup" className="text-primary hover:text-primary-hover font-semibold hover:underline transition-colors">
             Sign up
           </Link>
         </div>

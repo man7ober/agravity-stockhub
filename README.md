@@ -1,33 +1,59 @@
 # StockHub
 
-A full-stack Warehouse Management System for managing inventory, orders, shipments, suppliers, and reports.
+**StockHub** is a full-stack Warehouse Management System built with Next.js, Express, and MongoDB for managing inventory, orders, shipments, and warehouse operations.
 
 ![StockHub Dashboard](app-preview.png)
 
 ## Features
 
-- **Dashboard:** KPI cards, inventory/order trend charts, warehouse overview, and recent activity.
-- **Inventory & Suppliers:** Full CRUD, search/filtering, SKU uniqueness, low-stock alerts, and automatic stock movement tracking.
-- **Orders & Shipments:** Order lifecycle (`Pending` → `Processing` → `Shipped` → `Delivered` / `Cancelled`) with stock reservation, duplicate-deduction safeguards, and shipment tracking.
-- **Customer Emails:** Automated Nodemailer notifications sent to `customerEmail` on each order status change (runs in console-log mode if `SMTP_HOST` is unset).
-- **Reports & Auth:** Category/stock/order reports and JWT + HTTP-only cookie authentication.
+- **Dashboard:** KPI cards with 5-second polling, order trend & most-purchased-items charts, low-stock alerts, and a recent activity feed.
+- **Inventory:** Search, filter, paginate, and manage stock with unique SKUs, reserved vs. available quantities, low-stock badges, and `StockMovement` logs.
+- **Orders:** Order lifecycle (`Processing` → `Delivered` / `Cancelled`) with backend totals, stock reservation, and duplicate-deduction safeguards.
+- **Shipments:** Create shipments for eligible orders with carrier, tracking number, dispatch/ETA dates, and status tracking (`Preparing`, `In Transit`, `Delivered`, `Cancelled`).
+- **Settings:** User profile management and password updates.
+- **Auth:** JWT authentication with HTTP-only cookies, bcrypt password hashing, and protected routes.
 
 ## Tech Stack
 
-- **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, Lucide React, Recharts
-- **Backend:** Node.js, Express, TypeScript, Zod, Nodemailer
-- **Database:** MongoDB, Mongoose
-- **Tooling:** Docker Compose, Vitest, Supertest
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | Next.js (App Router), React, TypeScript, Tailwind CSS, Lucide React, Recharts |
+| **Backend** | Node.js, Express, TypeScript, Zod |
+| **Database** | MongoDB, Mongoose |
+| **Testing & DevOps** | Vitest, Supertest, Docker, Docker Compose, ESLint |
 
-## Quick Start
+## Project Structure
+
+```text
+├── frontend/       # Next.js App Router UI, components, and API client
+├── backend/        # Express REST API, Mongoose models, services, and tests
+├── compose.yml     # Multi-container setup (frontend, backend, mongodb)
+├── .env.example    # Environment variable template
+└── package.json    # Root workspace scripts
+```
+
+## Getting Started
+
+### Prerequisites
+
+- **Docker & Docker Compose** (recommended), or
+- **Node.js 20+** and a running **MongoDB** instance (`localhost:27017`)
 
 ### 1. Environment Setup
+
+Copy the example environment file and update values as needed:
 
 ```bash
 cp .env.example .env
 ```
 
-Update `.env` with your `JWT_SECRET`, `MONGODB_URI`, and optional SMTP credentials.
+| Variable | Description | Default / Example |
+| --- | --- | --- |
+| `PORT` | Backend server port | `5000` |
+| `FRONTEND_URL` | Allowed CORS origin | `http://localhost:3000` |
+| `NEXT_PUBLIC_API_URL` | Public API base URL for frontend | `http://localhost:5000/api/v1` |
+| `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/stockhub` |
+| `JWT_SECRET` | Secret key for signing JWTs | `your_jwt_secret_key_here` |
 
 ### 2. Run with Docker (Recommended)
 
@@ -37,33 +63,59 @@ docker compose up -d --build
 
 - **Frontend:** [http://localhost:3000](http://localhost:3000)
 - **Backend API:** [http://localhost:5000/api/v1](http://localhost:5000/api/v1)
-- **Stop:** `docker compose down` (add `-v` to reset the database volume)
+- **Health Check:** [http://localhost:5000/api/v1/health](http://localhost:5000/api/v1/health)
+
+To stop containers:
+
+```bash
+docker compose down        # Preserve database volume
+docker compose down -v     # Stop and remove database volume
+```
 
 ### 3. Run Locally (Without Docker)
 
-Ensure MongoDB is running on `localhost:27017`, then install dependencies and start both services:
+Ensure MongoDB is running, then install dependencies and start both servers in separate terminals:
 
 ```bash
 npm --prefix backend install && npm run dev:backend
 npm --prefix frontend install && npm run dev:frontend
 ```
 
-## Seed Data & Default Login
+## Database Seeding & Default Login
 
-Populate sample suppliers, products, orders, and shipments:
+Create the default admin user or populate sample data:
 
 ```bash
-npm run seed:dummy
-# or with Docker:
+npm run seed          # Create default admin user only
+npm run seed:dummy    # Seed sample inventory, orders, and shipments
+```
+
+With Docker:
+
+```bash
 docker compose exec backend npm run seed:dummy
 ```
 
-Default admin credentials at [http://localhost:3000](http://localhost:3000):
+**Default Admin Credentials:**
 - **Email:** `admin@stockhub.com`
-- **Password:** `admin12345`
+- **Password:** `admin123`
 
-## Testing
+## API Overview
+
+All endpoints are prefixed with `/api/v1`:
+
+- `/auth` — Login, logout, current user, profile, and password updates
+- `/dashboard` — Aggregated KPIs, order trends, low-stock items, and activity feed
+- `/inventory` — Inventory CRUD, stock adjustments, and movement history
+- `/orders` — Order CRUD and status transitions
+- `/shipments` — Shipment creation and status updates
+- `/health` — Service health status
+
+## Testing & Verification
 
 ```bash
-npm test
+npm test                              # Run backend Vitest + Supertest suite
+npm --prefix backend run build        # Type-check and compile backend
+npm --prefix frontend run build       # Build frontend production bundle
+npm --prefix frontend run lint        # Run frontend ESLint checks
 ```

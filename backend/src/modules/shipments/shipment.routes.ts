@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { getShipments, getShipmentById, getShipmentByOrderId, createShipment, updateShipmentStatus, getNextTrackingNumber } from './shipment.controller';
+import { getShipments, getShipmentById, getShipmentByOrderId, createShipment, updateShipmentStatus, getNextTrackingNumber, getNextShipmentNumber } from './shipment.controller';
 import { protect } from '../../middleware/auth.middleware';
 
 const router = Router();
 
+router.get('/next-shipment-number', protect, getNextShipmentNumber);
 router.get('/next-tracking-number', protect, getNextTrackingNumber);
 router.get('/by-order/:orderId', protect, getShipmentByOrderId);
 

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Plus,
+  Minus,
   Trash2,
   Check,
   AlertCircle,
@@ -17,6 +18,7 @@ import {
   Building2
 } from 'lucide-react';
 import { validateEmail, validatePhoneNumber } from '@/lib/validation';
+import { formatCurrency } from '@/lib/utils';
 import { SearchableProductSelect } from '@/components/orders/SearchableProductSelect';
 import { INDIAN_STATES, getCitiesForState } from '@/lib/india-locations';
 
@@ -181,6 +183,8 @@ export default function CreateOrderPage() {
   };
 
   const handleItemChange = (index: number, field: keyof OrderItem, value: any) => {
+    if (field === 'unitPrice') return;
+
     const updated = [...items];
     const current = { ...updated[index] };
     (current as any)[field] = value;
@@ -188,9 +192,7 @@ export default function CreateOrderPage() {
     // Auto-populate price when product is selected
     if (field === 'inventoryItemId') {
       const selectedProduct = inventory.find((p) => p._id === value);
-      if (selectedProduct) {
-        current.unitPrice = selectedProduct.unitCost ?? 0;
-      }
+      current.unitPrice = selectedProduct ? (selectedProduct.unitCost ?? 0) : 0;
     }
 
     updated[index] = current;
@@ -309,12 +311,12 @@ export default function CreateOrderPage() {
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <div className="w-full space-y-6 pb-12">
       {/* Top Navigation & Breadcrumbs */}
       <div className="flex items-center justify-between">
         <Link
           href="/orders"
-          className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors group"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors group"
         >
           <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
           <span>Back to Orders</span>
@@ -322,10 +324,10 @@ export default function CreateOrderPage() {
       </div>
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-white/5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border">
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Create New Order</h1>
-          <p className="text-sm text-gray-400 mt-1">
+          <h1 className="text-3xl font-bold text-foreground mb-2">Create New Order</h1>
+          <p className="text-base text-muted-foreground">
             Fill in the customer information and line items to place a new warehouse order.
           </p>
         </div>
@@ -333,25 +335,25 @@ export default function CreateOrderPage() {
 
       {/* Error Banner */}
       {error && (
-        <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-sm flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-400" />
+        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
           <div className="flex-1">
-            <p className="font-medium text-red-300">Cannot create order</p>
-            <p className="text-xs text-red-400 mt-0.5">{error}</p>
+            <p className="font-medium text-red-800">Cannot create order</p>
+            <p className="text-xs text-red-700 mt-0.5">{error}</p>
           </div>
         </div>
       )}
 
       <form id="create-order-page-form" onSubmit={handleSubmit} className="space-y-6">
         {/* Customer Information Card */}
-        <div className="bg-card rounded-2xl border border-white/10 p-6 shadow-xl">
-          <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-white/5">
+        <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+          <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-border">
             <div className="p-2 rounded-lg bg-primary/10 border border-primary/20 text-primary">
               <User className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white">Customer Information</h2>
-              <p className="text-xs text-gray-400">All customer details are mandatory for order fulfillment and tracking notifications.</p>
+              <h2 className="text-lg font-semibold text-foreground">Customer Information</h2>
+              <p className="text-sm text-muted-foreground">All customer details are mandatory for order fulfillment.</p>
             </div>
           </div>
 
@@ -359,8 +361,8 @@ export default function CreateOrderPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {/* Customer Name */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">
-                  Customer Name <span className="text-red-400">*</span>
+                <label className="block text-sm font-medium text-stone-700 mb-1.5">
+                  Customer Name <span className="text-red-600">*</span>
                 </label>
                 <input
                   required
@@ -368,18 +370,18 @@ export default function CreateOrderPage() {
                   placeholder="e.g. Acme Corporation or John Doe"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full bg-background border border-white/10 rounded-lg px-3.5 py-2.5 text-white placeholder-gray-500 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors"
+                  className="w-full bg-background border border-border rounded-lg px-3.5 py-2.5 text-foreground placeholder-stone-400 text-base focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
                 />
               </div>
 
               {/* Customer Email */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-sm font-medium text-gray-300">
-                    Customer Email <span className="text-red-400">*</span>
+                  <label className="block text-sm font-medium text-stone-700">
+                    Customer Email <span className="text-red-600">*</span>
                   </label>
                   {customerEmail.trim() && !emailError && emailTouched && (
-                    <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                    <span className="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
                       <Check className="w-3 h-3" /> Valid
                     </span>
                   )}
@@ -391,16 +393,16 @@ export default function CreateOrderPage() {
                   value={customerEmail}
                   onChange={(e) => handleEmailChange(e.target.value)}
                   onBlur={handleEmailBlur}
-                  className={`w-full bg-background border rounded-lg px-3.5 py-2.5 text-white placeholder-gray-500 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                  className={`w-full bg-background border rounded-lg px-3.5 py-2.5 text-foreground placeholder-stone-400 text-base focus:outline-none focus:ring-2 transition-colors ${
                     emailError && emailTouched
-                      ? 'border-red-500/70 focus:ring-red-500/30 text-red-100'
+                      ? 'border-red-500 focus:ring-red-500/20 text-red-900'
                       : customerEmail.trim() && emailTouched && !emailError
-                      ? 'border-emerald-500/50 focus:ring-emerald-500/20'
-                      : 'border-white/10 focus:ring-primary/50'
+                      ? 'border-emerald-500 focus:ring-emerald-500/20'
+                      : 'border-border focus:ring-primary/30 focus:border-primary'
                   }`}
                 />
                 {emailError && emailTouched && (
-                  <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{emailError}</span>
                   </p>
@@ -410,11 +412,11 @@ export default function CreateOrderPage() {
               {/* Phone Number */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-sm font-medium text-gray-300">
-                    Phone Number <span className="text-red-400">*</span>
+                  <label className="block text-sm font-medium text-stone-700">
+                    Phone Number <span className="text-red-600">*</span>
                   </label>
                   {phoneNumber.trim() && !phoneError && phoneTouched && (
-                    <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                    <span className="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
                       <Check className="w-3 h-3" /> Valid
                     </span>
                   )}
@@ -426,16 +428,16 @@ export default function CreateOrderPage() {
                   value={phoneNumber}
                   onChange={(e) => handlePhoneChange(e.target.value)}
                   onBlur={handlePhoneBlur}
-                  className={`w-full bg-background border rounded-lg px-3.5 py-2.5 text-white placeholder-gray-500 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                  className={`w-full bg-background border rounded-lg px-3.5 py-2.5 text-foreground placeholder-stone-400 text-base focus:outline-none focus:ring-2 transition-colors ${
                     phoneError && phoneTouched
-                      ? 'border-red-500/70 focus:ring-red-500/30 text-red-100'
+                      ? 'border-red-500 focus:ring-red-500/20 text-red-900'
                       : phoneNumber.trim() && phoneTouched && !phoneError
-                      ? 'border-emerald-500/50 focus:ring-emerald-500/20'
-                      : 'border-white/10 focus:ring-primary/50'
+                      ? 'border-emerald-500 focus:ring-emerald-500/20'
+                      : 'border-border focus:ring-primary/30 focus:border-primary'
                   }`}
                 />
                 {phoneError && phoneTouched && (
-                  <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{phoneError}</span>
                   </p>
@@ -446,11 +448,11 @@ export default function CreateOrderPage() {
             {/* Customer Address - Full Row */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-sm font-medium text-gray-300">
-                  Customer Address <span className="text-red-400">*</span>
+                <label className="block text-sm font-medium text-stone-700">
+                  Customer Address <span className="text-red-600">*</span>
                 </label>
                 {customerAddress.trim() && !addressError && addressTouched && (
-                  <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                  <span className="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
                     <Check className="w-3 h-3" /> Valid
                   </span>
                 )}
@@ -462,16 +464,16 @@ export default function CreateOrderPage() {
                 value={customerAddress}
                 onChange={(e) => handleAddressChange(e.target.value)}
                 onBlur={handleAddressBlur}
-                className={`w-full bg-background border rounded-lg px-3.5 py-2.5 text-white placeholder-gray-500 text-sm focus:outline-none focus:ring-2 transition-colors ${
+                className={`w-full bg-background border rounded-lg px-3.5 py-2.5 text-foreground placeholder-stone-400 text-base focus:outline-none focus:ring-2 transition-colors ${
                   addressError && addressTouched
-                    ? 'border-red-500/70 focus:ring-red-500/30 text-red-100'
+                    ? 'border-red-500 focus:ring-red-500/20 text-red-900'
                     : customerAddress.trim() && addressTouched && !addressError
-                    ? 'border-emerald-500/50 focus:ring-emerald-500/20'
-                    : 'border-white/10 focus:ring-primary/50'
+                    ? 'border-emerald-500 focus:ring-emerald-500/20'
+                    : 'border-border focus:ring-primary/30 focus:border-primary'
                 }`}
               />
               {addressError && addressTouched && (
-                <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+                <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{addressError}</span>
                 </p>
@@ -483,11 +485,11 @@ export default function CreateOrderPage() {
               {/* State */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-sm font-medium text-gray-300">
-                    State <span className="text-red-400">*</span>
+                  <label className="block text-sm font-medium text-stone-700">
+                    State <span className="text-red-600">*</span>
                   </label>
                   {state.trim() && !stateError && stateTouched && (
-                    <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                    <span className="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
                       <Check className="w-3 h-3" /> Valid
                     </span>
                   )}
@@ -498,25 +500,25 @@ export default function CreateOrderPage() {
                     value={state}
                     onChange={(e) => handleStateChange(e.target.value)}
                     onBlur={handleStateBlur}
-                    className={`w-full appearance-none bg-background border rounded-lg px-3.5 py-2.5 pr-10 text-white text-sm focus:outline-none focus:ring-2 transition-colors cursor-pointer ${
+                    className={`w-full appearance-none bg-background border rounded-lg px-3.5 py-2.5 pr-10 text-foreground text-base focus:outline-none focus:ring-2 transition-colors cursor-pointer ${
                       stateError && stateTouched
-                        ? 'border-red-500/70 focus:ring-red-500/30 text-red-100'
+                        ? 'border-red-500 focus:ring-red-500/20 text-red-900'
                         : state.trim() && stateTouched && !stateError
-                        ? 'border-emerald-500/50 focus:ring-emerald-500/20'
-                        : 'border-white/10 focus:ring-primary/50'
+                        ? 'border-emerald-500 focus:ring-emerald-500/20'
+                        : 'border-border focus:ring-primary/30 focus:border-primary'
                     }`}
                   >
-                    <option value="" className="bg-card text-gray-400">Select State *</option>
+                    <option value="" className="bg-card text-muted-foreground">Select State *</option>
                     {INDIAN_STATES.map((s) => (
-                      <option key={s} value={s} className="bg-card text-white">
+                      <option key={s} value={s} className="bg-card text-foreground">
                         {s}
                       </option>
                     ))}
                   </select>
-                  <MapPin className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                  <MapPin className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                 </div>
                 {stateError && stateTouched && (
-                  <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{stateError}</span>
                   </p>
@@ -526,11 +528,11 @@ export default function CreateOrderPage() {
               {/* City */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-sm font-medium text-gray-300">
-                    City <span className="text-red-400">*</span>
+                  <label className="block text-sm font-medium text-stone-700">
+                    City <span className="text-red-600">*</span>
                   </label>
                   {city.trim() && !cityError && cityTouched && (
-                    <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                    <span className="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
                       <Check className="w-3 h-3" /> Valid
                     </span>
                   )}
@@ -542,32 +544,32 @@ export default function CreateOrderPage() {
                     onChange={(e) => handleCityChange(e.target.value)}
                     onBlur={handleCityBlur}
                     disabled={!state}
-                    className={`w-full appearance-none bg-background border rounded-lg px-3.5 py-2.5 pr-10 text-white text-sm focus:outline-none focus:ring-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                    className={`w-full appearance-none bg-background border rounded-lg px-3.5 py-2.5 pr-10 text-foreground text-base focus:outline-none focus:ring-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                       cityError && cityTouched
-                        ? 'border-red-500/70 focus:ring-red-500/30 text-red-100'
+                        ? 'border-red-500 focus:ring-red-500/20 text-red-900'
                         : city.trim() && cityTouched && !cityError
-                        ? 'border-emerald-500/50 focus:ring-emerald-500/20'
-                        : 'border-white/10 focus:ring-primary/50'
+                        ? 'border-emerald-500 focus:ring-emerald-500/20'
+                        : 'border-border focus:ring-primary/30 focus:border-primary'
                     }`}
                   >
-                    <option value="" className="bg-card text-gray-400">
+                    <option value="" className="bg-card text-muted-foreground">
                       {state ? 'Select City *' : 'Select State first'}
                     </option>
                     {availableCities.map((c) => (
-                      <option key={c} value={c} className="bg-card text-white">
+                      <option key={c} value={c} className="bg-card text-foreground">
                         {c}
                       </option>
                     ))}
                     {city && !availableCities.includes(city) && (
-                      <option value={city} className="bg-card text-white">
+                      <option value={city} className="bg-card text-foreground">
                         {city}
                       </option>
                     )}
                   </select>
-                  <Building2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                  <Building2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                 </div>
                 {cityError && cityTouched && (
-                  <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{cityError}</span>
                   </p>
@@ -577,11 +579,11 @@ export default function CreateOrderPage() {
               {/* Pin Code */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-sm font-medium text-gray-300">
-                    Pin Code <span className="text-red-400">*</span>
+                  <label className="block text-sm font-medium text-stone-700">
+                    Pin Code <span className="text-red-600">*</span>
                   </label>
                   {pincode.trim().length === 6 && !pincodeError && pincodeTouched && (
-                    <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                    <span className="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
                       <Check className="w-3 h-3" /> Valid
                     </span>
                   )}
@@ -594,16 +596,16 @@ export default function CreateOrderPage() {
                   value={pincode}
                   onChange={(e) => handlePincodeChange(e.target.value)}
                   onBlur={handlePincodeBlur}
-                  className={`w-full bg-background border rounded-lg px-3.5 py-2.5 text-white placeholder-gray-500 text-sm font-mono focus:outline-none focus:ring-2 transition-colors ${
+                  className={`w-full bg-background border rounded-lg px-3.5 py-2.5 text-foreground placeholder-stone-400 text-base tabular-nums focus:outline-none focus:ring-2 transition-colors ${
                     pincodeError && pincodeTouched
-                      ? 'border-red-500/70 focus:ring-red-500/30 text-red-100'
+                      ? 'border-red-500 focus:ring-red-500/20 text-red-900'
                       : pincode.trim().length === 6 && pincodeTouched && !pincodeError
-                      ? 'border-emerald-500/50 focus:ring-emerald-500/20'
-                      : 'border-white/10 focus:ring-primary/50'
+                      ? 'border-emerald-500 focus:ring-emerald-500/20'
+                      : 'border-border focus:ring-primary/30 focus:border-primary'
                   }`}
                 />
                 {pincodeError && pincodeTouched && (
-                  <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{pincodeError}</span>
                   </p>
@@ -614,15 +616,15 @@ export default function CreateOrderPage() {
         </div>
 
         {/* Order Line Items Card */}
-        <div className="bg-card rounded-2xl border border-white/10 p-6 shadow-xl">
-          <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/5">
+        <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+          <div className="flex items-center justify-between pb-4 mb-5 border-b border-border">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400">
+              <div className="p-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-600">
                 <ShoppingCart className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-base font-semibold text-white">Order Line Items</h2>
-                <p className="text-xs text-gray-400">
+                <h2 className="text-lg font-semibold text-foreground">Order Line Items</h2>
+                <p className="text-sm text-muted-foreground">
                   Search products by Product ID, SKU, or Name to add to this order.
                 </p>
               </div>
@@ -631,17 +633,17 @@ export default function CreateOrderPage() {
             <button
               type="button"
               onClick={handleAddItem}
-              className="text-xs sm:text-sm flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-primary bg-primary/10 border border-primary/20 hover:bg-primary/20 transition-colors font-medium"
+              className="text-sm sm:text-base flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-primary bg-primary/10 border border-primary/20 hover:bg-primary/20 transition-colors font-medium"
             >
               <Plus className="w-4 h-4" /> Add Item
             </button>
           </div>
 
           {items.length === 0 ? (
-            <div className="text-center py-12 border border-dashed border-white/10 rounded-xl bg-background/30">
-              <Package className="w-8 h-8 text-gray-500 mx-auto mb-2 opacity-60" />
-              <p className="text-sm font-medium text-gray-300">No items added to this order yet</p>
-              <p className="text-xs text-gray-500 mt-1 mb-3">Add at least one product to proceed with the order placement.</p>
+            <div className="text-center py-12 border border-dashed border-border rounded-xl bg-surface-muted/40">
+              <Package className="w-8 h-8 text-muted-foreground mx-auto mb-2 opacity-60" />
+              <p className="text-sm font-medium text-stone-700">No items added to this order yet</p>
+              <p className="text-xs text-muted-foreground mt-1 mb-3">Add at least one product to proceed with the order placement.</p>
               <button
                 type="button"
                 onClick={handleAddItem}
@@ -658,12 +660,12 @@ export default function CreateOrderPage() {
                 return (
                   <div
                     key={index}
-                    className="flex flex-col sm:flex-row sm:items-end gap-3 p-3.5 rounded-xl bg-background/50 border border-white/5 hover:border-white/10 transition-colors"
+                    className="flex flex-col sm:flex-row sm:items-end gap-3 p-3.5 rounded-xl bg-surface-muted/60 border border-border hover:border-stone-300 transition-colors"
                   >
                     {/* Product Selection */}
                     <div className="flex-1 min-w-0">
-                      <label className="block text-xs font-medium text-gray-400 mb-1">
-                        Product Item <span className="text-red-400">*</span>
+                      <label className="block text-xs font-medium text-muted-foreground mb-1">
+                        Product Item <span className="text-red-600">*</span>
                       </label>
                       <SearchableProductSelect
                         value={item.inventoryItemId}
@@ -674,37 +676,53 @@ export default function CreateOrderPage() {
                     </div>
 
                     {/* Quantity */}
-                    <div className="w-full sm:w-28 shrink-0">
-                      <label className="block text-xs font-medium text-gray-400 mb-1">Quantity</label>
-                      <input
-                        type="number"
-                        min="1"
-                        required
-                        value={item.quantity}
-                        onChange={(e) => handleItemChange(index, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-center font-medium"
-                      />
+                    <div className="w-full sm:w-36 shrink-0">
+                      <label className="block text-xs font-medium text-muted-foreground mb-1">Quantity</label>
+                      <div className="flex items-center bg-card border border-border rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary">
+                        <button
+                          type="button"
+                          onClick={() => handleItemChange(index, 'quantity', Math.max(1, item.quantity - 1))}
+                          disabled={item.quantity <= 1}
+                          aria-label="Decrease quantity"
+                          className="px-2.5 py-2 text-muted-foreground hover:text-foreground hover:bg-surface-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed border-r border-border"
+                        >
+                          <Minus className="w-4 h-4" />
+                        </button>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={item.quantity}
+                          onChange={(e) => handleItemChange(index, 'quantity', Math.max(1, parseInt(e.target.value, 10) || 1))}
+                          className="w-full bg-transparent px-2 py-2 text-foreground text-base focus:outline-none text-center font-medium tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleItemChange(index, 'quantity', item.quantity + 1)}
+                          aria-label="Increase quantity"
+                          className="px-2.5 py-2 text-muted-foreground hover:text-foreground hover:bg-surface-muted transition-colors border-l border-border"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
-                    {/* Unit Price ($) */}
+                    {/* Unit Price (₹) - Read-only from product */}
                     <div className="w-full sm:w-32 shrink-0">
-                      <label className="block text-xs font-medium text-gray-400 mb-1">Unit Price ($)</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        required
-                        value={item.unitPrice}
-                        onChange={(e) => handleItemChange(index, 'unitPrice', Math.max(0, parseFloat(e.target.value) || 0))}
-                        className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 text-right font-mono"
-                      />
+                      <label className="block text-xs font-medium text-muted-foreground mb-1">Unit Price (₹)</label>
+                      <div
+                        className="w-full bg-surface-muted/80 border border-border rounded-lg px-3 py-2 text-muted-foreground text-base text-right tabular-nums select-none cursor-not-allowed"
+                        title="Unit price is set by the selected product"
+                      >
+                        {formatCurrency(item.unitPrice)}
+                      </div>
                     </div>
 
                     {/* Line Total */}
                     <div className="w-full sm:w-28 shrink-0 text-right pb-2">
-                      <span className="block text-[10px] text-gray-500 uppercase tracking-wider font-semibold">Line Total</span>
-                      <span className="text-sm font-semibold text-white font-mono">
-                        ${subtotal.toFixed(2)}
+                      <span className="block text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Line Total</span>
+                      <span className="text-base font-semibold text-foreground tabular-nums">
+                        {formatCurrency(subtotal)}
                       </span>
                     </div>
 
@@ -712,7 +730,7 @@ export default function CreateOrderPage() {
                     <button
                       type="button"
                       onClick={() => handleRemoveItem(index)}
-                      className="p-2 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors shrink-0 mb-[1px]"
+                      className="p-2 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors shrink-0 mb-[1px]"
                       title="Remove line item"
                     >
                       <Trash2 className="w-5 h-5" />
@@ -722,16 +740,16 @@ export default function CreateOrderPage() {
               })}
 
               {/* Order Items Totals Footer */}
-              <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 px-2">
-                <div className="text-xs text-gray-400">
+              <div className="pt-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 px-2">
+                <div className="text-sm text-muted-foreground">
                   <span>{items.length} unique item{items.length === 1 ? '' : 's'}</span>
                   <span className="mx-2">•</span>
                   <span>{totalQuantity} total unit{totalQuantity === 1 ? '' : 's'}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-sm text-gray-400">Total Order Amount:</span>
-                  <span className="text-2xl font-bold text-primary font-mono">
-                    ${totalAmount.toFixed(2)}
+                  <span className="text-base text-muted-foreground">Total Order Amount:</span>
+                  <span className="text-2xl font-bold text-primary tabular-nums">
+                    {formatCurrency(totalAmount)}
                   </span>
                 </div>
               </div>
@@ -743,14 +761,14 @@ export default function CreateOrderPage() {
         <div className="flex items-center justify-end gap-3 pt-3">
           <Link
             href="/orders"
-            className="px-5 py-2.5 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors border border-white/10"
+            className="px-5 py-2.5 rounded-lg text-base font-medium text-stone-700 hover:text-foreground hover:bg-surface-muted transition-colors border border-border"
           >
             Cancel
           </Link>
           <button
             type="submit"
             disabled={submitting}
-            className="px-6 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-lg text-sm font-medium transition-colors shadow-lg shadow-primary/20 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-lg text-base font-medium transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitting ? (
               <>

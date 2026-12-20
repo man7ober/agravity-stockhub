@@ -116,34 +116,34 @@ export function SupplierFormDialog({ isOpen, onClose, onSave, initialData }: Sup
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-card border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">{initialData ? 'Edit Supplier' : 'Add New Supplier'}</h2>
-          <button onClick={onClose} className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-white/5 transition-colors">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-sm p-4">
+      <div className="bg-card border border-border rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-foreground">{initialData ? 'Edit Supplier' : 'Add New Supplier'}</h2>
+          <button onClick={onClose} className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-muted transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
         
         <div className="p-6 overflow-y-auto custom-scrollbar">
-          {error && <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 text-red-500 rounded-lg text-sm">{error}</div>}
+          {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>}
           
           <form id="supplier-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-gray-400 mb-1">Company Name *</label>
-                <input required name="name" value={formData.name} onChange={handleChange} className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                <label className="block text-sm font-medium text-stone-700 mb-1">Company Name *</label>
+                <input required name="name" value={formData.name} onChange={handleChange} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
               </div>
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-gray-400 mb-1">Contact Person</label>
-                <input name="contactPerson" value={formData.contactPerson} onChange={handleChange} className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                <label className="block text-sm font-medium text-stone-700 mb-1">Contact Person</label>
+                <input name="contactPerson" value={formData.contactPerson} onChange={handleChange} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-medium text-gray-400">Email</label>
+                  <label className="block text-sm font-medium text-stone-700">Email</label>
                   {formData.email.trim() && !emailError && emailTouched && (
-                    <span className="text-[11px] text-emerald-400 flex items-center gap-1">
+                    <span className="text-[11px] text-emerald-700 flex items-center gap-1">
                       <Check className="w-3 h-3" /> Valid
                     </span>
                   )}
@@ -155,16 +155,16 @@ export function SupplierFormDialog({ isOpen, onClose, onSave, initialData }: Sup
                   value={formData.email} 
                   onChange={handleChange} 
                   onBlur={() => handleBlur('email')}
-                  className={`w-full bg-background border rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 transition-colors ${
+                  className={`w-full bg-background border rounded-lg px-3 py-2 text-foreground placeholder-stone-400 focus:outline-none focus:ring-2 transition-colors ${
                     emailError && emailTouched 
-                      ? 'border-red-500/70 focus:ring-red-500/30' 
+                      ? 'border-red-500 focus:ring-red-500/20' 
                       : formData.email.trim() && emailTouched && !emailError
-                      ? 'border-emerald-500/50 focus:ring-emerald-500/20'
-                      : 'border-white/10 focus:ring-primary/50'
+                      ? 'border-emerald-500 focus:ring-emerald-500/20'
+                      : 'border-border focus:ring-primary/30 focus:border-primary'
                   }`} 
                 />
                 {emailError && emailTouched && (
-                  <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{emailError}</span>
                   </p>
@@ -173,9 +173,9 @@ export function SupplierFormDialog({ isOpen, onClose, onSave, initialData }: Sup
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-medium text-gray-400">Phone</label>
+                  <label className="block text-sm font-medium text-stone-700">Phone</label>
                   {formData.phone.trim() && !phoneError && phoneTouched && (
-                    <span className="text-[11px] text-emerald-400 flex items-center gap-1">
+                    <span className="text-[11px] text-emerald-700 flex items-center gap-1">
                       <Check className="w-3 h-3" /> Valid
                     </span>
                   )}
@@ -187,16 +187,16 @@ export function SupplierFormDialog({ isOpen, onClose, onSave, initialData }: Sup
                   value={formData.phone} 
                   onChange={handleChange} 
                   onBlur={() => handleBlur('phone')}
-                  className={`w-full bg-background border rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 transition-colors ${
+                  className={`w-full bg-background border rounded-lg px-3 py-2 text-foreground placeholder-stone-400 focus:outline-none focus:ring-2 transition-colors ${
                     phoneError && phoneTouched 
-                      ? 'border-red-500/70 focus:ring-red-500/30' 
+                      ? 'border-red-500 focus:ring-red-500/20' 
                       : formData.phone.trim() && phoneTouched && !phoneError
-                      ? 'border-emerald-500/50 focus:ring-emerald-500/20'
-                      : 'border-white/10 focus:ring-primary/50'
+                      ? 'border-emerald-500 focus:ring-emerald-500/20'
+                      : 'border-border focus:ring-primary/30 focus:border-primary'
                   }`} 
                 />
                 {phoneError && phoneTouched && (
-                  <p className="mt-1 text-xs text-red-400 flex items-center gap-1">
+                  <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{phoneError}</span>
                   </p>
@@ -204,22 +204,22 @@ export function SupplierFormDialog({ isOpen, onClose, onSave, initialData }: Sup
               </div>
 
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-gray-400 mb-1">Address</label>
-                <input name="address" value={formData.address} onChange={handleChange} className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                <label className="block text-sm font-medium text-stone-700 mb-1">Address</label>
+                <input name="address" value={formData.address} onChange={handleChange} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary" />
               </div>
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-gray-400 mb-1">Notes</label>
-                <textarea name="notes" value={formData.notes} onChange={handleChange} className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-primary/50 h-20 resize-none" />
+                <label className="block text-sm font-medium text-stone-700 mb-1">Notes</label>
+                <textarea name="notes" value={formData.notes} onChange={handleChange} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary h-20 resize-none" />
               </div>
             </div>
           </form>
         </div>
         
-        <div className="px-6 py-4 border-t border-white/10 bg-background flex justify-end gap-3 mt-auto">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors">
+        <div className="px-6 py-4 border-t border-border bg-surface-muted/50 flex justify-end gap-3 mt-auto">
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-medium text-stone-700 hover:text-foreground hover:bg-surface-muted transition-colors">
             Cancel
           </button>
-          <button type="submit" form="supplier-form" disabled={loading} className="px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
+          <button type="submit" form="supplier-form" disabled={loading} className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50">
             {loading ? 'Saving...' : 'Save Supplier'}
           </button>
         </div>

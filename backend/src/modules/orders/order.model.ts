@@ -19,7 +19,7 @@ export interface IOrder extends Document {
   pincode?: string;
   pinCode?: string;
   items: IOrderItem[];
-  status: 'Created' | 'Processing' | 'Shipped' | 'Delayed' | 'Delivered' | 'Cancelled';
+  status: 'Processing' | 'Delivered' | 'Cancelled';
   totalAmount: number;
   notes?: string;
   createdBy: Schema.Types.ObjectId;
@@ -46,7 +46,7 @@ const orderSchema = new Schema<IOrder>({
   pincode: { type: String, trim: true },
   pinCode: { type: String, trim: true },
   items: [orderItemSchema],
-  status: { type: String, enum: ['Created', 'Processing', 'Shipped', 'Delayed', 'Delivered', 'Cancelled'], default: 'Created' },
+  status: { type: String, enum: ['Processing', 'Delivered', 'Cancelled'], default: 'Processing' },
   totalAmount: { type: Number, required: true, default: 0 },
   notes: { type: String },
   createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }

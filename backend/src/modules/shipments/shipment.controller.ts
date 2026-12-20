@@ -11,12 +11,12 @@ import { AuthRequest } from '../../middleware/auth.middleware';
 
 import { InventoryItem } from '../inventory/inventory.model';
 import { StockMovement } from '../inventory/stock-movement.model';
-import { generateTrackingNumber } from './shipment.utils';
-import { sendOrderStatusUpdateToCustomer } from '../email/email.service';
+import { generateTrackingNumber, generateUniqueShipmentNumber } from './shipment.utils';
 
 const createShipmentSchema = z.object({
   orderId: z.string(),
-  carrier: z.string().min(1),
+  shipmentNumber: z.string().optional(),
+  carrier: z.string().optional(),
   trackingNumber: z.string().optional(),
 });
 
@@ -115,10 +115,10 @@ export const getShipmentByOrderId = async (req: Request, res: Response): Promise
         }
       });
 
-    // Auto-create shipment if order is Shipped or Delayed but doesn't have shipment record
+    // Auto-create shipment if order is Delivered but doesn't have shipment record
     if (!shipment) {
       const order = await Order.findById(orderId);
-      if (order && (order.status === 'Shipped' || order.status === 'Delayed')) {
+      if (order && order.status === 'Delivered') {
         const trackingNumber = await generateTrackingNumber();
         const createdShipment = await Shipment.create({
           ...({} as any),
@@ -126,8 +126,9 @@ export const getShipmentByOrderId = async (req: Request, res: Response): Promise
           orderId: order._id as any,
           carrier: 'Default Carrier',
           trackingNumber,
-          status: 'In Transit',
-          dispatchDate: new Date()
+          status: 'Delivered',
+          dispatchDate: new Date(),
+          deliveredAt: new Date()
         });
         shipment = await Shipment.findById(createdShipment._id).populate({
           path: 'orderId',
@@ -170,10 +171,15 @@ export const createShipment = async (req: AuthRequest, res: Response): Promise<v
       ? data.trackingNumber.trim()
       : await generateTrackingNumber();
 
+    let shipmentNumber = data.shipmentNumber?.trim();
+    if (!shipmentNumber || await Shipment.exists({ shipmentNumber } as any)) {
+      shipmentNumber = await generateUniqueShipmentNumber();
+    }
+
     const shipment = await Shipment.create({ ...({} as any),
-      shipmentNumber: generateShipmentNumber(),
+      shipmentNumber,
       orderId: data.orderId as any,
-      carrier: data.carrier,
+      carrier: data.carrier?.trim() || 'Default Carrier',
       trackingNumber,
       status: 'Preparing'
     });
@@ -185,6 +191,15 @@ export const createShipment = async (req: AuthRequest, res: Response): Promise<v
       return;
     }
     res.status(500).json({ message: 'Server error' });
+  }
+};
+
+export const getNextShipmentNumber = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const shipmentNumber = await generateUniqueShipmentNumber();
+    res.json({ shipmentNumber });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error generating shipment number' });
   }
 };
 
@@ -226,82 +241,39 @@ export const updateShipmentStatus = async (req: AuthRequest, res: Response): Pro
 
     // Sync with Order Status
     if (status === 'In Transit') {
-      const order = await Order.findById(shipment.orderId);
-      if (order && order.status === 'Processing') {
-        // Sync order to Shipped and deduct stock
-        for (const item of order.items) {
-          const inv = await InventoryItem.findById(item.inventoryItemId);
-          if (!inv) continue;
-
-          inv.reservedQuantity -= item.quantity;
-          inv.quantity -= item.quantity;
-          await StockMovement.create({ ...({} as any),
-            inventoryItemId: inv._id as any,
-            itemName: inv.name,
-            itemSKU: inv.SKU,
-            type: 'OUT',
-            quantity: item.quantity,
-            previousQuantity: inv.quantity + item.quantity,
-            newQuantity: inv.quantity,
-            referenceType: 'Shipment',
-            referenceId: shipment._id as any,
-            createdBy: req.user!._id as any
-          });
-          await inv.save();
-        }
-        order.status = 'Shipped';
-        await order.save();
-
-        // Notify customer that order has shipped
-        try {
-          const popOrder = await Order.findById(order._id).populate('items.inventoryItemId', 'name SKU');
-          const itemsDetails = (popOrder?.items || []).map((i: any) => ({
-            name: (i.inventoryItemId as any)?.name || 'Item',
-            SKU: (i.inventoryItemId as any)?.SKU,
-            quantity: i.quantity,
-            unitPrice: i.unitPrice,
-          }));
-
-          await sendOrderStatusUpdateToCustomer(order, 'Shipped', {
-            carrier: shipment.carrier,
-            trackingNumber: shipment.trackingNumber,
-            dispatchDate: shipment.dispatchDate || new Date(),
-            itemsDetails,
-          });
-        } catch (err) {
-          console.error('[Email Service] Error sending customer shipped email via shipment update:', err);
-        }
-      }
+      // Order remains Processing until Delivered
     } else if (status === 'Delivered') {
       const order = await Order.findById(shipment.orderId);
       if (order && order.status !== 'Delivered') {
+        if (order.status === 'Processing') {
+          for (const item of order.items) {
+            const inv = await InventoryItem.findById(item.inventoryItemId);
+            if (!inv) continue;
+
+            inv.reservedQuantity = Math.max(0, inv.reservedQuantity - item.quantity);
+            inv.quantity = Math.max(0, inv.quantity - item.quantity);
+            await StockMovement.create({ ...({} as any),
+              inventoryItemId: inv._id as any,
+              itemName: inv.name,
+              itemSKU: inv.SKU,
+              type: 'OUT',
+              quantity: item.quantity,
+              previousQuantity: inv.quantity + item.quantity,
+              newQuantity: inv.quantity,
+              referenceType: 'Shipment',
+              referenceId: shipment._id as any,
+              createdBy: req.user!._id as any
+            });
+            await inv.save();
+          }
+        }
         order.status = 'Delivered';
         await order.save();
-
-        // Notify customer that order has been delivered
-        try {
-          const popOrder = await Order.findById(order._id).populate('items.inventoryItemId', 'name SKU');
-          const itemsDetails = (popOrder?.items || []).map((i: any) => ({
-            name: (i.inventoryItemId as any)?.name || 'Item',
-            SKU: (i.inventoryItemId as any)?.SKU,
-            quantity: i.quantity,
-            unitPrice: i.unitPrice,
-          }));
-
-          await sendOrderStatusUpdateToCustomer(order, 'Delivered', {
-            carrier: shipment.carrier,
-            trackingNumber: shipment.trackingNumber,
-            deliveredAt: shipment.deliveredAt || new Date(),
-            itemsDetails,
-          });
-        } catch (err) {
-          console.error('[Email Service] Error sending customer delivered email via shipment update:', err);
-        }
       }
     } else if (status === 'Cancelled') {
       const order = await Order.findById(shipment.orderId);
       if (order && order.status !== 'Cancelled') {
-        if (order.status === 'Shipped') {
+        if (order.status === 'Delivered') {
           for (const item of order.items) {
             const inv = await InventoryItem.findById(item.inventoryItemId);
             if (!inv) continue;
@@ -344,24 +316,6 @@ export const updateShipmentStatus = async (req: AuthRequest, res: Response): Pro
         }
         order.status = 'Cancelled';
         await order.save();
-
-        const popOrder = await Order.findById(order._id).populate('items.inventoryItemId', 'name SKU');
-        const itemsDetails = (popOrder?.items || []).map((i: any) => ({
-          name: (i.inventoryItemId as any)?.name || 'Item',
-          SKU: (i.inventoryItemId as any)?.SKU,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-        }));
-
-        try {
-          await sendOrderStatusUpdateToCustomer(order, 'Cancelled', {
-            carrier: shipment.carrier,
-            trackingNumber: shipment.trackingNumber,
-            itemsDetails,
-          });
-        } catch (err) {
-          console.error('[Email Service] Error sending customer cancelled email via shipment update:', err);
-        }
       }
     }
 

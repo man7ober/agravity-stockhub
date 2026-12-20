@@ -16,7 +16,7 @@ export interface IShipment extends Document {
 const shipmentSchema = new Schema<IShipment>({
   shipmentNumber: { type: String, required: true, unique: true, index: true },
   orderId: { type: Schema.Types.ObjectId, ref: 'Order', required: true },
-  carrier: { type: String, required: true },
+  carrier: { type: String, default: 'Default Carrier' },
   trackingNumber: { type: String },
   status: { type: String, enum: ['Preparing', 'In Transit', 'Delivered', 'Delayed', 'Cancelled'], default: 'Preparing' },
   dispatchDate: { type: Date },

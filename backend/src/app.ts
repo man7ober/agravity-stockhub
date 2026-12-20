@@ -16,7 +16,7 @@ import dashboardRoutes from './modules/dashboard/dashboard.routes';
 import path from 'path';
 import { User } from './modules/auth/user.model';
 import { InventoryItem } from './modules/inventory/inventory.model';
-import { seedDummyData } from './utils/seed-dummy';
+import { seedDummyData, ensureMinimumCategoryItems } from './utils/seed-dummy';
 
 dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -64,6 +64,9 @@ const connectWithRetry = async () => {
           await seedDummyData(false);
           console.log('Initial warehouse data auto-seeded successfully!');
         }
+
+        // Ensure every category has at least 5 items
+        await ensureMinimumCategoryItems(5);
 
         // Migrate any shipments with status 'Delayed' to 'In Transit'
         try {

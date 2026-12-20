@@ -8,8 +8,7 @@
     "start": "node dist/app.js",
     "test": "vitest run",
     "seed": "tsx src/utils/seed.ts",
-    "seed:dummy": "tsx src/utils/seed-dummy.ts",
-    "email:test": "tsx src/utils/test-email.ts"
+    "seed:dummy": "tsx src/utils/seed-dummy.ts"
   },
   "keywords": [],
   "author": "",
@@ -23,7 +22,6 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.1",
-    "nodemailer": "^10.1.7",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -33,7 +31,6 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.4",
-    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.1",

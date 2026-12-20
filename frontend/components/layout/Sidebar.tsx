@@ -8,9 +8,6 @@ import {
   Package,
   ShoppingCart,
   Truck,
-  Bike,
-  Users,
-  FileText,
   Settings,
   LogOut
 } from 'lucide-react';
@@ -21,9 +18,6 @@ const navItems = [
   { name: 'Inventory', href: '/inventory', icon: Package },
   { name: 'Orders', href: '/orders', icon: ShoppingCart },
   { name: 'Shipments', href: '/shipments', icon: Truck },
-  { name: 'Delivery Partner', href: '/delivery-partners', icon: Bike },
-  { name: 'Suppliers', href: '/suppliers', icon: Users },
-  { name: 'Reports', href: '/reports', icon: FileText },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
@@ -67,14 +61,14 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="w-64 bg-sidebar h-screen flex flex-col border-r border-card text-gray-300">
+    <aside className="w-64 bg-sidebar h-screen flex flex-col border-r border-border text-stone-700">
       <div className="p-6 flex items-center gap-3">
-        <div className="bg-primary p-2.5 rounded-lg shrink-0">
+        <div className="bg-primary p-2.5 rounded-lg shrink-0 shadow-sm">
           <Package className="w-6 h-6 text-white" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-white leading-tight">StockHub</h1>
-          <p className="text-xs text-gray-400">Warehouse Management</p>
+          <h1 className="text-2xl font-bold text-foreground leading-tight">StockHub</h1>
+          <p className="text-xs text-muted-foreground">Warehouse Management</p>
         </div>
       </div>
 
@@ -85,9 +79,9 @@ export function Sidebar() {
             href={item.href}
             className={cn(
               "flex items-center gap-3.5 px-4 py-3 rounded-lg text-base font-medium transition-colors",
-              (pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href)) || (item.name === 'Delivery Partner' && pathname.startsWith('/delivery-partner')))
-                ? "bg-primary text-white"
-                : "hover:bg-card hover:text-white"
+              (pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href)))
+                ? "bg-primary text-white shadow-sm"
+                : "text-stone-700 hover:bg-card/80 hover:text-foreground"
             )}
           >
             <item.icon className="w-5 h-5 shrink-0" />
@@ -96,20 +90,20 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="px-4 py-6 border-t border-card">
+      <div className="px-4 py-6 border-t border-border">
         <div className="flex items-center justify-between group">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-card rounded-full flex items-center justify-center text-sm font-bold shrink-0">
+            <div className="w-9 h-9 bg-card border border-border text-foreground rounded-full flex items-center justify-center text-sm font-bold shrink-0">
               {user?.firstName?.charAt(0) || 'U'}
             </div>
             <div className="min-w-0">
-              <p className="text-base font-medium text-white truncate">{user?.firstName || user?.name || 'User'}</p>
-              <p className="text-sm text-gray-400 truncate" title={user?.email || ''}>{user?.email || ''}</p>
+              <p className="text-base font-medium text-foreground truncate">{user?.firstName || user?.name || 'User'}</p>
+              <p className="text-sm text-muted-foreground truncate" title={user?.email || ''}>{user?.email || ''}</p>
             </div>
           </div>
           <button
             onClick={handleLogout}
-            className="p-2 text-gray-400 hover:text-white hover:bg-card rounded-lg transition-colors"
+            className="p-2 text-muted-foreground hover:text-foreground hover:bg-card rounded-lg transition-colors"
             title="Logout"
           >
             <LogOut className="w-5 h-5" />

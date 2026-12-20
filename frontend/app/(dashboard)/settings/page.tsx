@@ -121,69 +121,69 @@ export default function SettingsPage() {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-lg text-gray-400">Loading settings...</div>;
+    return <div className="p-8 text-center text-lg text-muted-foreground">Loading settings...</div>;
   }
 
   return (
     <div className="space-y-8 w-full max-w-7xl mx-auto">
       <div>
-        <h1 className="text-4xl font-extrabold text-white tracking-tight mb-2">Settings</h1>
-        <p className="text-lg text-gray-400">Manage your profile and password</p>
+        <h1 className="text-4xl font-extrabold text-foreground tracking-tight mb-2">Settings</h1>
+        <p className="text-lg text-muted-foreground">Manage your profile and password</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
 
         {/* Profile Section */}
-        <div className="bg-card border border-white/5 rounded-2xl overflow-hidden shadow-lg flex flex-col">
-          <div className="px-8 py-5 border-b border-white/5 flex items-center gap-3">
+        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm flex flex-col">
+          <div className="px-8 py-5 border-b border-border flex items-center gap-3">
             <User className="w-6 h-6 text-primary" />
-            <h2 className="text-2xl font-bold text-white">Profile Information</h2>
+            <h2 className="text-2xl font-bold text-foreground">Profile Information</h2>
           </div>
           <div className="p-8 flex flex-col">
             <form onSubmit={handleProfileChange} className="space-y-6 flex flex-col">
               <div className="space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-base font-semibold text-gray-300 mb-2">First Name</label>
+                    <label className="block text-base font-semibold text-stone-700 mb-2">First Name</label>
                     <input
                       required
                       value={profileForm.firstName}
                       onChange={e => setProfileForm({ ...profileForm, firstName: e.target.value })}
-                      className="w-full bg-background border border-white/10 rounded-xl px-4 py-3.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                      className="w-full bg-background border border-border rounded-xl px-4 py-3.5 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                     />
                   </div>
                   <div>
-                    <label className="block text-base font-semibold text-gray-300 mb-2">Last Name</label>
+                    <label className="block text-base font-semibold text-stone-700 mb-2">Last Name</label>
                     <input
                       required
                       value={profileForm.lastName}
                       onChange={e => setProfileForm({ ...profileForm, lastName: e.target.value })}
-                      className="w-full bg-background border border-white/10 rounded-xl px-4 py-3.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                      className="w-full bg-background border border-border rounded-xl px-4 py-3.5 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-base font-semibold text-gray-300 mb-2">Email Address</label>
+                  <label className="block text-base font-semibold text-stone-700 mb-2">Email Address</label>
                   <input
                     disabled
                     value={profile?.email || ''}
-                    className="w-full bg-background/50 border border-white/5 rounded-xl px-4 py-3.5 text-base text-gray-400 opacity-70 cursor-not-allowed"
+                    className="w-full bg-surface-muted border border-border rounded-xl px-4 py-3.5 text-base text-muted-foreground opacity-80 cursor-not-allowed"
                   />
                 </div>
               </div>
 
-              <div className="pt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-white/5">
+              <div className="pt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-border">
                 <div className="flex-1 min-w-0">
                   {profileError && (
-                    <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-sm font-medium flex items-center gap-2.5">
-                      <AlertCircle className="w-5 h-5 shrink-0 text-red-400" />
+                    <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium flex items-center gap-2.5">
+                      <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
                       <span>{profileError}</span>
                     </div>
                   )}
                   {profileSuccess && (
-                    <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl text-sm font-medium flex items-center gap-2.5">
-                      <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" />
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-sm font-medium flex items-center gap-2.5">
+                      <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
                       <span>{profileSuccess}</span>
                     </div>
                   )}
@@ -192,7 +192,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="shrink-0 ml-auto bg-primary hover:bg-primary/90 text-white px-6 py-3.5 rounded-xl text-base font-semibold transition-all shadow-md shadow-primary/20 flex items-center justify-center gap-2.5 disabled:opacity-50 cursor-pointer"
+                  className="shrink-0 ml-auto bg-primary hover:bg-primary-hover text-white px-6 py-3.5 rounded-xl text-base font-semibold transition-all shadow-sm flex items-center justify-center gap-2.5 disabled:opacity-50 cursor-pointer"
                 >
                   <Save className="w-5 h-5" /> {savingProfile ? 'Saving...' : 'Update Profile'}
                 </button>
@@ -202,16 +202,16 @@ export default function SettingsPage() {
         </div>
 
         {/* Security Section */}
-        <div className="bg-card border border-white/5 rounded-2xl overflow-hidden shadow-lg flex flex-col">
-          <div className="px-8 py-5 border-b border-white/5 flex items-center gap-3">
+        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm flex flex-col">
+          <div className="px-8 py-5 border-b border-border flex items-center gap-3">
             <Lock className="w-6 h-6 text-primary" />
-            <h2 className="text-2xl font-bold text-white">Change Password</h2>
+            <h2 className="text-2xl font-bold text-foreground">Change Password</h2>
           </div>
           <div className="p-8 flex flex-col">
             <form onSubmit={handlePasswordChange} className="space-y-6 flex flex-col">
               <div className="space-y-6">
                 <div>
-                  <label className="block text-base font-semibold text-gray-300 mb-2">New Password</label>
+                  <label className="block text-base font-semibold text-stone-700 mb-2">New Password</label>
                   <input
                     type="password"
                     required
@@ -219,11 +219,11 @@ export default function SettingsPage() {
                     placeholder="Enter a new password"
                     value={passwords.newPassword}
                     onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })}
-                    className="w-full bg-background border border-white/10 rounded-xl px-4 py-3.5 text-base text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    className="w-full bg-background border border-border rounded-xl px-4 py-3.5 text-base text-foreground placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-base font-semibold text-gray-300 mb-2">Confirm New Password</label>
+                  <label className="block text-base font-semibold text-stone-700 mb-2">Confirm New Password</label>
                   <input
                     type="password"
                     required
@@ -231,22 +231,22 @@ export default function SettingsPage() {
                     placeholder="Re-enter new password"
                     value={passwords.confirmPassword}
                     onChange={e => setPasswords({ ...passwords, confirmPassword: e.target.value })}
-                    className="w-full bg-background border border-white/10 rounded-xl px-4 py-3.5 text-base text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    className="w-full bg-background border border-border rounded-xl px-4 py-3.5 text-base text-foreground placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
                   />
                 </div>
               </div>
 
-              <div className="pt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-white/5">
+              <div className="pt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-border">
                 <div className="flex-1 min-w-0">
                   {passwordError && (
-                    <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-sm font-medium flex items-center gap-2.5">
-                      <AlertCircle className="w-5 h-5 shrink-0 text-red-400" />
+                    <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium flex items-center gap-2.5">
+                      <AlertCircle className="w-5 h-5 shrink-0 text-red-600" />
                       <span>{passwordError}</span>
                     </div>
                   )}
                   {passwordSuccess && (
-                    <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl text-sm font-medium flex items-center gap-2.5">
-                      <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" />
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-sm font-medium flex items-center gap-2.5">
+                      <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
                       <span>{passwordSuccess}</span>
                     </div>
                   )}
@@ -255,7 +255,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={savingPassword}
-                  className="shrink-0 ml-auto bg-primary hover:bg-primary/90 text-white px-6 py-3.5 rounded-xl text-base font-semibold transition-all shadow-md shadow-primary/20 flex items-center justify-center gap-2.5 disabled:opacity-50 cursor-pointer"
+                  className="shrink-0 ml-auto bg-primary hover:bg-primary-hover text-white px-6 py-3.5 rounded-xl text-base font-semibold transition-all shadow-sm flex items-center justify-center gap-2.5 disabled:opacity-50 cursor-pointer"
                 >
                   <Save className="w-5 h-5" /> {savingPassword ? 'Updating...' : 'Update Password'}
                 </button>

@@ -218,25 +218,25 @@ export default function DeliveryPartnersPage() {
     switch (type) {
       case 'Bike':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
             <Bike className="w-3.5 h-3.5" /> Bike / Express
           </span>
         );
       case 'Truck':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
             <Truck className="w-3.5 h-3.5" /> Truck / Freight
           </span>
         );
       case 'Flight':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200">
             <Plane className="w-3.5 h-3.5" /> Flight / Cargo
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
             <Car className="w-3.5 h-3.5" /> Van / Ground
           </span>
         );
@@ -246,15 +246,15 @@ export default function DeliveryPartnersPage() {
   const getStatusBadge = (status: string) => {
     if (status === 'Active') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
           Active
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-500/10 text-gray-400 border border-gray-500/20">
-        <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-600 border border-stone-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-stone-400"></span>
         Inactive
       </span>
     );
@@ -266,12 +266,12 @@ export default function DeliveryPartnersPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-primary/20 border border-primary/30 text-primary">
+            <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20 text-primary">
               <Bike className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-white leading-tight">Delivery Partners</h1>
-              <p className="text-base text-gray-400">
+              <h1 className="text-3xl font-bold text-foreground leading-tight">Delivery Partners</h1>
+              <p className="text-base text-muted-foreground">
                 Manage logistics partners, express courier fleets, and dispatch carriers.
               </p>
             </div>
@@ -282,18 +282,18 @@ export default function DeliveryPartnersPage() {
             setEditingPartner(null);
             setIsFormOpen(true);
           }}
-          className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-lg text-base font-medium transition-colors flex items-center gap-2 shadow-lg shadow-primary/20"
+          className="bg-primary hover:bg-primary-hover text-white px-5 py-2.5 rounded-lg text-base font-medium transition-colors flex items-center gap-2 shadow-sm"
         >
           <Plus className="w-5 h-5" /> Add Delivery Partner
         </button>
       </div>
 
       {/* Main Table Card */}
-      <div className="bg-card rounded-xl border border-white/5 overflow-hidden flex flex-col">
+      <div className="bg-card rounded-xl border border-border shadow-xs overflow-hidden flex flex-col">
         {/* Search & Filters */}
-        <div className="p-5 border-b border-white/5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+        <div className="p-5 border-b border-border flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-gray-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-muted-foreground" />
             <input
               type="text"
               placeholder="Search partner name, code, contact..."
@@ -302,14 +302,14 @@ export default function DeliveryPartnersPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="w-full bg-background border border-white/10 rounded-lg pl-10 pr-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm transition-all"
+              className="w-full bg-background border border-border rounded-lg pl-10 pr-4 py-2.5 text-foreground placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary text-sm transition-all"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             {/* Fleet Filter with Down Icon */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-gray-400 uppercase">Fleet:</span>
+              <span className="text-xs font-semibold text-muted-foreground uppercase">Fleet:</span>
               <div className="relative">
                 <select
                   value={vehicleFilter}
@@ -317,7 +317,7 @@ export default function DeliveryPartnersPage() {
                     setVehicleFilter(e.target.value);
                     setPage(1);
                   }}
-                  className="appearance-none bg-background border border-white/10 rounded-lg pl-3 pr-8 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer"
+                  className="appearance-none bg-background border border-border rounded-lg pl-3 pr-8 py-2 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary cursor-pointer"
                 >
                   <option value="All">All Fleets</option>
                   <option value="Bike">Bike / Hyperlocal</option>
@@ -326,13 +326,13 @@ export default function DeliveryPartnersPage() {
                   <option value="Flight">Flight / Air</option>
                   <option value="Hybrid">Hybrid</option>
                 </select>
-                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
               </div>
             </div>
 
             {/* Status Filter with Down Icon */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-gray-400 uppercase">Status:</span>
+              <span className="text-xs font-semibold text-muted-foreground uppercase">Status:</span>
               <div className="relative">
                 <select
                   value={statusFilter}
@@ -340,13 +340,13 @@ export default function DeliveryPartnersPage() {
                     setStatusFilter(e.target.value);
                     setPage(1);
                   }}
-                  className="appearance-none bg-background border border-white/10 rounded-lg pl-3 pr-8 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer"
+                  className="appearance-none bg-background border border-border rounded-lg pl-3 pr-8 py-2 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary cursor-pointer"
                 >
                   <option value="All">All Statuses</option>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
-                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
               </div>
             </div>
           </div>
@@ -355,7 +355,7 @@ export default function DeliveryPartnersPage() {
         {/* Table */}
         <div className="overflow-x-auto min-h-[380px]">
           <table className="w-full text-base text-left">
-            <thead className="text-xs font-semibold text-gray-400 uppercase tracking-wider bg-background/50 border-b border-white/5">
+            <thead className="text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-surface-muted border-b border-border">
               <tr>
                 <th className="px-5 py-4">Delivery Partner</th>
                 <th className="px-5 py-4">Fleet / Vehicle</th>
@@ -365,10 +365,10 @@ export default function DeliveryPartnersPage() {
                 <th className="px-5 py-4 text-center">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-border">
               {loading && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-gray-400 text-base">
+                  <td colSpan={6} className="px-5 py-12 text-center text-muted-foreground text-base">
                     Loading delivery partners...
                   </td>
                 </tr>
@@ -377,9 +377,9 @@ export default function DeliveryPartnersPage() {
                 <tr>
                   <td colSpan={6} className="px-5 py-14 text-center">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <Bike className="w-10 h-10 text-gray-500 mb-1" />
-                      <p className="text-white font-medium text-lg">No delivery partners found</p>
-                      <p className="text-sm text-gray-400">
+                      <Bike className="w-10 h-10 text-stone-400 mb-1" />
+                      <p className="text-foreground font-medium text-lg">No delivery partners found</p>
+                      <p className="text-sm text-muted-foreground">
                         Try adjusting your search filters or click &quot;Add Delivery Partner&quot; to register a new carrier.
                       </p>
                     </div>
@@ -390,32 +390,32 @@ export default function DeliveryPartnersPage() {
                 partners.map((partner) => (
                   <tr
                     key={partner._id}
-                    className="hover:bg-white/[0.02] transition-colors group cursor-pointer"
+                    className="hover:bg-surface-muted/60 transition-colors group cursor-pointer"
                     onClick={() => setSelectedPartnerDetails(partner)}
                   >
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-background border border-white/10 flex items-center justify-center shrink-0 text-primary">
+                        <div className="w-10 h-10 rounded-xl bg-surface-muted border border-border flex items-center justify-center shrink-0 text-primary">
                           {partner.vehicleType === 'Bike' ? (
-                            <Bike className="w-5 h-5 text-emerald-400" />
+                            <Bike className="w-5 h-5 text-emerald-600" />
                           ) : partner.vehicleType === 'Truck' ? (
-                            <Truck className="w-5 h-5 text-indigo-400" />
+                            <Truck className="w-5 h-5 text-indigo-600" />
                           ) : partner.vehicleType === 'Flight' ? (
-                            <Plane className="w-5 h-5 text-sky-400" />
+                            <Plane className="w-5 h-5 text-sky-600" />
                           ) : (
-                            <Car className="w-5 h-5 text-amber-400" />
+                            <Car className="w-5 h-5 text-amber-600" />
                           )}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-white text-base truncate">
+                            <span className="font-semibold text-foreground text-base truncate">
                               {partner.name}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-white/10 text-primary border border-primary/20">
+                            <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-primary/10 text-primary border border-primary/20">
                               {partner.code}
                             </span>
                           </div>
-                          <p className="text-xs text-gray-400 truncate max-w-xs">
+                          <p className="text-xs text-muted-foreground truncate max-w-xs">
                             {partner.coverageArea || 'National Coverage'}
                           </p>
                         </div>
@@ -426,27 +426,27 @@ export default function DeliveryPartnersPage() {
 
                     <td className="px-5 py-4">
                       <div className="flex flex-col gap-0.5">
-                        <span className="text-sm font-medium text-white flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-gray-400" />
+                        <span className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                           {partner.estimatedSpeed || '1-2 Days'}
                         </span>
-                        <span className="text-xs text-gray-400">{partner.coverageArea || 'National'}</span>
+                        <span className="text-xs text-muted-foreground">{partner.coverageArea || 'National'}</span>
                       </div>
                     </td>
 
                     <td className="px-5 py-4">
                       <div className="flex flex-col gap-1">
-                        <span className="text-sm font-medium text-gray-200">
+                        <span className="text-sm font-medium text-foreground">
                           {partner.contactPerson || '-'}
                         </span>
                         {partner.email && (
-                          <span className="text-xs text-gray-400 flex items-center gap-1 truncate max-w-xs">
-                            <Mail className="w-3 h-3 text-gray-500" /> {partner.email}
+                          <span className="text-xs text-muted-foreground flex items-center gap-1 truncate max-w-xs">
+                            <Mail className="w-3 h-3 text-stone-400" /> {partner.email}
                           </span>
                         )}
                         {partner.phone && (
-                          <span className="text-xs text-gray-400 flex items-center gap-1">
-                            <Phone className="w-3 h-3 text-gray-500" /> {partner.phone}
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Phone className="w-3 h-3 text-stone-400" /> {partner.phone}
                           </span>
                         )}
                       </div>
@@ -461,7 +461,7 @@ export default function DeliveryPartnersPage() {
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => setSelectedPartnerDetails(partner)}
-                          className="p-1.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                          className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-surface-muted rounded-lg transition-colors"
                           title="View Details"
                         >
                           <Info className="w-4.5 h-4.5" />
@@ -471,14 +471,14 @@ export default function DeliveryPartnersPage() {
                             setEditingPartner(partner);
                             setIsFormOpen(true);
                           }}
-                          className="p-1.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                          className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-surface-muted rounded-lg transition-colors"
                           title="Edit Partner"
                         >
                           <Edit className="w-4.5 h-4.5" />
                         </button>
                         <button
                           onClick={() => setConfirmDeleteId(partner._id || null)}
-                          className="p-1.5 text-red-400/70 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                          className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
                           title="Delete Partner"
                         >
                           <Trash2 className="w-4.5 h-4.5" />
@@ -492,23 +492,23 @@ export default function DeliveryPartnersPage() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="p-4 border-t border-white/5 flex items-center justify-between bg-background/30">
-          <p className="text-sm text-gray-400">
-            Page <span className="font-semibold text-white">{page}</span> of{' '}
-            <span className="font-semibold text-white">{totalPages || 1}</span>
+        <div className="p-4 border-t border-border flex items-center justify-between bg-surface-muted/50">
+          <p className="text-sm text-muted-foreground">
+            Page <span className="font-semibold text-foreground">{page}</span> of{' '}
+            <span className="font-semibold text-foreground">{totalPages || 1}</span>
           </p>
           <div className="flex gap-2">
             <button
               disabled={page === 1}
               onClick={() => setPage((p) => Math.max(p - 1, 1))}
-              className="px-3.5 py-1.5 text-sm font-medium bg-card border border-white/10 rounded-lg hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-white"
+              className="px-3.5 py-1.5 text-sm font-medium bg-card border border-border rounded-lg hover:bg-surface-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-foreground"
             >
               Previous
             </button>
             <button
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="px-3.5 py-1.5 text-sm font-medium bg-card border border-white/10 rounded-lg hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-white"
+              className="px-3.5 py-1.5 text-sm font-medium bg-card border border-border rounded-lg hover:bg-surface-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-foreground"
             >
               Next
             </button>
@@ -533,22 +533,22 @@ export default function DeliveryPartnersPage() {
 
       {/* Delete Confirmation Modal */}
       {confirmDeleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-card border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl p-6 animate-in fade-in zoom-in-95 duration-150">
-            <h3 className="text-xl font-semibold text-white mb-2">Delete Delivery Partner</h3>
-            <p className="text-gray-400 mb-6 text-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-sm p-4">
+          <div className="bg-card border border-border rounded-2xl w-full max-w-sm shadow-2xl p-6 animate-in fade-in zoom-in-95 duration-150">
+            <h3 className="text-xl font-semibold text-foreground mb-2">Delete Delivery Partner</h3>
+            <p className="text-muted-foreground mb-6 text-sm">
               Are you sure you want to remove this delivery partner? This partner will be archived from dispatch options.
             </p>
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setConfirmDeleteId(null)}
-                className="px-4 py-2 rounded-lg border border-white/10 text-gray-300 hover:text-white hover:bg-white/5 text-sm font-medium transition-colors"
+                className="px-4 py-2 rounded-lg border border-border text-stone-700 hover:text-foreground hover:bg-surface-muted text-sm font-medium transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={confirmDelete}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-medium transition-colors"
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-medium transition-colors"
               >
                 Delete
               </button>

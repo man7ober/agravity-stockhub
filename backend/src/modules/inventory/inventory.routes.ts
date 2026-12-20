@@ -1,8 +1,10 @@
 import { Router } from 'express';
-import { getItems, getItemById, createItem, updateItem, deleteItem } from './inventory.controller';
+import { getItems, getItemById, getNextSku, createItem, updateItem, deleteItem } from './inventory.controller';
 import { protect } from '../../middleware/auth.middleware';
 
 const router = Router();
+
+router.get('/next-sku', protect, getNextSku);
 
 router.route('/')
   .get(protect, getItems)

@@ -4,9 +4,67 @@ import { InventoryItem } from './inventory.model';
 import { StockMovement } from './stock-movement.model';
 import { AuthRequest } from '../../middleware/auth.middleware';
 
+const CATEGORY_SKU_PREFIXES: Record<string, string> = {
+  'Beauty': 'BEA',
+  'Electronics': 'ELC',
+  'Accessories': 'ACC',
+  'Components': 'CMP',
+  'Audio': 'AUD',
+  'Furniture': 'FRN',
+  'Office Supplies': 'OFF',
+  'Hardware': 'HRD',
+  'Gaming': 'GAM',
+  'Apparel': 'APP',
+  'Home & Kitchen': 'HMK',
+  'Health & Wellness': 'HLW',
+  'Sports & Outdoors': 'SPT',
+  'Food & Beverages': 'FDB',
+  'Toys & Games': 'TOY',
+  'Books & Stationery': 'BKS',
+  'Automotive': 'AUT',
+};
+
+const getCategorySkuPrefix = (category: string): string => {
+  const trimmed = category.trim();
+  if (!trimmed) return 'GEN';
+  if (CATEGORY_SKU_PREFIXES[trimmed]) {
+    return CATEGORY_SKU_PREFIXES[trimmed];
+  }
+  const alphanumeric = trimmed.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  return (alphanumeric.slice(0, 3) || 'GEN').padEnd(3, 'X');
+};
+
+const generateNextSkuForCategory = async (category: string): Promise<string> => {
+  const prefix = getCategorySkuPrefix(category);
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+  const existingItems = await InventoryItem.find({ SKU: { $regex: `^${prefix}-\\d+$` } })
+    .select('SKU')
+    .lean();
+
+  let maxNum = 1000;
+  for (const item of existingItems) {
+    const match = item.SKU?.match(pattern);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (num > maxNum) {
+        maxNum = num;
+      }
+    }
+  }
+
+  let nextNum = maxNum + 1;
+  let candidate = `${prefix}-${nextNum}`;
+  while (await InventoryItem.exists({ SKU: candidate })) {
+    nextNum += 1;
+    candidate = `${prefix}-${nextNum}`;
+  }
+
+  return candidate;
+};
+
 const inventorySchema = z.object({
   name: z.string().min(1),
-  SKU: z.string().min(1),
+  SKU: z.string().optional().default(''),
   category: z.string().min(1),
   description: z.string().optional(),
   quantity: z.number().min(0),
@@ -65,19 +123,40 @@ export const getItemById = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
+export const getNextSku = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+    if (!category) {
+      res.status(400).json({ message: 'Category is required' });
+      return;
+    }
+
+    const prefix = getCategorySkuPrefix(category);
+    const sku = await generateNextSkuForCategory(category);
+    res.json({ sku, prefix });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error generating SKU' });
+  }
+};
+
 export const createItem = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const data = inventorySchema.parse(req.body);
+    let resolvedSKU = (data.SKU || '').trim();
 
-    const existingSKU = await InventoryItem.findOne({ SKU: data.SKU });
-    if (existingSKU) {
-      res.status(400).json({ message: 'SKU already exists' });
-      return;
+    if (resolvedSKU) {
+      const existingSKU = await InventoryItem.findOne({ SKU: resolvedSKU });
+      if (existingSKU) {
+        res.status(400).json({ message: 'SKU already exists' });
+        return;
+      }
+    } else {
+      resolvedSKU = await generateNextSkuForCategory(data.category);
     }
 
     const itemData: any = {
       name: data.name,
-      SKU: data.SKU,
+      SKU: resolvedSKU,
       category: data.category,
       description: data.description,
       quantity: data.quantity,
@@ -126,8 +205,10 @@ export const updateItem = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
-    if (data.SKU !== item.SKU) {
-      const existingSKU = await InventoryItem.findOne({ SKU: data.SKU });
+    const nextSKU = (data.SKU || '').trim() || item.SKU;
+
+    if (nextSKU !== item.SKU) {
+      const existingSKU = await InventoryItem.findOne({ SKU: nextSKU });
       if (existingSKU) {
         res.status(400).json({ message: 'SKU already exists' });
         return;
@@ -138,7 +219,7 @@ export const updateItem = async (req: AuthRequest, res: Response): Promise<void>
     
     // Update fields
     item.name = data.name;
-    item.SKU = data.SKU;
+    item.SKU = nextSKU;
     item.category = data.category;
     if (data.description !== undefined) item.description = data.description;
     item.quantity = data.quantity;

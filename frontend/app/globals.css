@@ -1,21 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #0B1120;
-  --color-card: #151d2f;
-  --color-primary: #1e60f0;
-  --color-sidebar: #0f172a;
-  
-  --color-status-success: #10b981;
-  --color-status-warning: #f59e0b;
-  --color-status-danger: #ef4444;
-  --color-status-info: #3b82f6;
+  /* Claude Sandstorm (Light Mode) */
+  --color-background: #FAF7F2;
+  --color-card: #FFFFFF;
+  --color-sidebar: #F2ECE1;
+  --color-surface-muted: #F5F0E6;
+  --color-border: #E6DFD3;
+
+  --color-primary: #D97757;
+  --color-primary-hover: #C4613F;
+
+  --color-foreground: #374151;
+  --color-muted-foreground: #57534E;
+
+  --color-status-success: #059669;
+  --color-status-warning: #D97706;
+  --color-status-danger: #DC2626;
+  --color-status-info: #2563EB;
 }
 
 @layer base {
   body {
     background-color: var(--color-background);
-    color: #e2e8f0;
+    color: var(--color-foreground);
   }
   
   button, 
@@ -35,7 +43,7 @@
 /* Modern Global Scrollbar */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+  scrollbar-color: rgba(28, 25, 23, 0.16) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -48,12 +56,12 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(28, 25, 23, 0.16);
   border-radius: 10px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(28, 25, 23, 0.28);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -68,12 +76,12 @@
   outline: none !important;
 }
 
-/* Chrome Autofill dark mode override */
+/* Chrome Autofill light mode override */
 input:-webkit-autofill,
 input:-webkit-autofill:hover, 
 input:-webkit-autofill:focus, 
 input:-webkit-autofill:active {
   -webkit-box-shadow: 0 0 0 30px var(--color-background) inset !important;
-  -webkit-text-fill-color: white !important;
+  -webkit-text-fill-color: var(--color-foreground) !important;
   transition: background-color 5000s ease-in-out 0s;
 }
